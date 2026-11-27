@@ -1,7 +1,7 @@
 {
   "name": "antigravity-bitrix-qa",
   "displayName": "1C-Bitrix QA & Production Readiness",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Dedicated 1C-Bitrix testing, live Browser Visual QA (375/768/1440px), Click-Path button/AJAX state audit, Pre-Launch Production Readiness triage, and zero-dependency QA security preflight scanner for Antigravity IDE.",
   "logo": "assets/logo.svg",
   "author": {

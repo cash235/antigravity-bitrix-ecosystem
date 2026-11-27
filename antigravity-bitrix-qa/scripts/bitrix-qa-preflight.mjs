@@ -5,7 +5,7 @@
  * RestartBuffer+process404 traps, debug leftovers, and AJAX auth/CSRF posture.
  *
  * Usage:
- *   node bitrix-qa-preflight.mjs [project-root] [--json]
+ *   node bitrix-qa-preflight.mjs [project-root] [--json] [--compact]
  */
 
 import fs from "node:fs";
@@ -13,6 +13,7 @@ import path from "node:path";
 
 const args = process.argv.slice(2);
 const jsonMode = args.includes("--json");
+const compactMode = args.includes("--compact");
 const rootDir = path.resolve(args.find((a) => !a.startsWith("--")) || process.cwd());
 
 if (!fs.existsSync(rootDir)) {
@@ -169,6 +170,22 @@ else report.verdict = "SHIP";
 
 if (jsonMode) {
   console.log(JSON.stringify(report, null, 2));
+} else if (compactMode) {
+  console.log(
+    `QA_PREFLIGHT=${report.verdict} php=${report.stats.phpFiles} js=${report.stats.jsFiles} ajax=${report.stats.ajaxEndpoints} crit=${report.critical.length} high=${report.high.length} med=${report.medium.length} info=${report.info.length}`
+  );
+  for (const f of report.critical) {
+    console.log(`  [CRIT] ${f.code} ${f.file}:${f.line} — ${f.message}`);
+  }
+  for (const f of report.high.slice(0, 10)) {
+    console.log(`  [HIGH] ${f.code} ${f.file}:${f.line} — ${f.message}`);
+  }
+  if (report.high.length > 10) console.log(`  ... +${report.high.length - 10} more HIGH`);
+  if (report.medium.length > 0) {
+    const byCode = {};
+    for (const f of report.medium) byCode[f.code] = (byCode[f.code] || 0) + 1;
+    console.log(`  [MED_SUMMARY] ${Object.entries(byCode).map(([k, v]) => `${k}=${v}`).join(", ")}`);
+  }
 } else {
   console.log(`=== 1C-Bitrix QA Preflight: ${report.root} ===`);
   console.log(`Scanned : ${report.stats.phpFiles} PHP, ${report.stats.jsFiles} JS, ${report.stats.ajaxEndpoints} AJAX endpoints`);

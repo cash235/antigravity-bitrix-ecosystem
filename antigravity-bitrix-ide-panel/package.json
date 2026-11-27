@@ -2,7 +2,7 @@
   "name": "antigravity-bitrix-command-center",
   "displayName": "1C-Bitrix Command Center",
   "description": "Adds a 1-click 1C-Bitrix Central Orchestrator Command Center icon to the Antigravity IDE / VS Code left Activity Bar with live 5-tab dashboard, QA Preflight, and project bootstrapper.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "bitrix-antigravity",
   "license": "MIT",
   "engines": {

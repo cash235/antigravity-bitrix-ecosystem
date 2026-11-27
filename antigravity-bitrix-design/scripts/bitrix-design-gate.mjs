@@ -5,7 +5,7 @@
  *
  * Modes:
  *   1. Static Visual & Craft Gate:
- *        node bitrix-design-gate.mjs <target-dir> [--json]
+ *        node bitrix-design-gate.mjs <target-dir> [--json] [--compact]
  *      Ends on deterministic verdict: GATE: PASS | GATE: FAIL | GATE: SETUP
  *
  *   2. Deterministic Art-Direction Dealer (--deal):
@@ -18,6 +18,7 @@ import * as path from "node:path";
 
 const args = process.argv.slice(2);
 const jsonMode = args.includes("--json");
+const compactMode = args.includes("--compact");
 
 function getFlagValue(name) {
   const idx = args.indexOf(name);
@@ -319,6 +320,19 @@ const report = {
 
 if (jsonMode) {
   console.log(JSON.stringify(report, null, 2));
+} else if (compactMode) {
+  console.log(
+    `DESIGN_GATE=${gate} files=${report.filesChecked} vendor_skip=${report.skippedVendorCount} backups=${report.backupAssetsCount} crit=${report.criticalCount} warn=${report.warningCount}`
+  );
+  for (const c of report.critical.slice(0, 15)) {
+    console.log(`  [FAIL] ${c.code} ${c.file}:${c.line} — ${c.message}`);
+  }
+  if (report.criticalCount > 15) console.log(`  ... +${report.criticalCount - 15} more FAIL`);
+  if (warnings.length > 0) {
+    const byCode = {};
+    for (const w of warnings) byCode[w.code] = (byCode[w.code] || 0) + 1;
+    console.log(`  [WARN_SUMMARY] ${Object.entries(byCode).map(([k, v]) => `${k}=${v}`).join(", ")}`);
+  }
 } else {
   console.log(`=== 1C-Bitrix Design & Visual Gate (${report.filesChecked} active files checked, ${report.skippedVendorCount} vendor skipped, ${report.backupAssetsCount} backups flagged) ===`);
   for (const c of report.critical) {

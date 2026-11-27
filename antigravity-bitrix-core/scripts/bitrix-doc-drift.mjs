@@ -100,7 +100,7 @@ function indexLocalPhpClasses(rootDir) {
  * @param {string} raw
  * @returns {string | null}
  */
-function normalizeCandidatePath(raw) {
+function normalizeCandidatePath(raw, isBitrixSite = true) {
   let p = String(raw || "").trim();
   if (!p) return null;
   p = p.replace(/[.,;:!?)]+$/, "").replace(/^[(]+/, "");
@@ -118,12 +118,14 @@ function normalizeCandidatePath(raw) {
   const noLeadingSlash = cleaned.replace(/^\/+/, "");
   const isTrackedPrefix =
     /^(?:local|docs|scripts|tests|\.agents|\.github|antigravity-bitrix-[a-z-]+)\//i.test(noLeadingSlash);
-  const isKnownRootFile =
-    /^(?:AGENTS\.md|README\.md|CHANGELOG\.md|BACKLOG_ECOSYSTEM\.md|urlrewrite\.php|robots\.txt|sitemap\.xml|llms\.txt|llms\.php|install-ecosystem\.(?:ps1|sh)|init-bitrix-project\.(?:ps1|sh))$/i.test(
+  const isGenericRootFile =
+    /^(?:AGENTS\.md|README\.md|CHANGELOG\.md|BACKLOG_ECOSYSTEM\.md|install-ecosystem\.(?:ps1|sh)|init-bitrix-project\.(?:ps1|sh))$/i.test(
       noLeadingSlash
     );
+  const isBitrixRootFile =
+    isBitrixSite && /^(?:urlrewrite\.php|robots\.txt|sitemap\.xml|llms\.txt|llms\.php)$/i.test(noLeadingSlash);
 
-  if (!isTrackedPrefix && !isKnownRootFile) return null;
+  if (!isTrackedPrefix && !isGenericRootFile && !isBitrixRootFile) return null;
   // Ignore bare top-level folder mentions without file/subdir (e.g. "/local/")
   if (/^(?:local|docs|scripts|tests|\.agents)\/?$/i.test(noLeadingSlash)) return null;
   // Ignore runtime-only Bitrix cache directories inside /local/ and optional on-demand state files
@@ -146,6 +148,10 @@ export function checkDocDrift(rootDir) {
   let referencesChecked = 0;
 
   const phpIndex = indexLocalPhpClasses(absRoot);
+  const isBitrixSite =
+    phpIndex.hasLocal ||
+    fs.existsSync(path.join(absRoot, "bitrix")) ||
+    fs.existsSync(path.join(absRoot, "urlrewrite.php"));
 
   for (const relDoc of MEMORY_DOCS) {
     const fullDoc = path.join(absRoot, relDoc);
@@ -180,7 +186,7 @@ export function checkDocDrift(rootDir) {
 
         let resolved;
         if (cleanTarget.startsWith("/")) {
-          const norm = normalizeCandidatePath(cleanTarget);
+          const norm = normalizeCandidatePath(cleanTarget, isBitrixSite);
           if (!norm) continue;
           resolved = path.join(absRoot, norm);
         } else {
@@ -212,7 +218,7 @@ export function checkDocDrift(rootDir) {
         if (!token || token.length < 4) continue;
 
         // 2a. Workspace path check
-        const candidatePath = normalizeCandidatePath(token);
+        const candidatePath = normalizeCandidatePath(token, isBitrixSite);
         if (candidatePath) {
           // Ecosystem repos use BACKLOG_ECOSYSTEM.md and describe target-project docs/backlog.md in script summaries
           if (

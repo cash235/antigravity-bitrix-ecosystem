@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Static SEO & GEO audit for 1C-Bitrix codebases (zero dependencies).
- * Usage: node bitrix-code-audit.mjs [project-root] [--json]
+ * Usage: node bitrix-code-audit.mjs [project-root] [--json] [--compact]
  */
 
 import fs from "node:fs";
@@ -9,6 +9,7 @@ import path from "node:path";
 
 const args = process.argv.slice(2);
 const jsonMode = args.includes("--json");
+const compactMode = args.includes("--compact");
 const rootDir = path.resolve(args.find((a) => !a.startsWith("--")) || process.cwd());
 
 if (!fs.existsSync(rootDir)) {
@@ -218,6 +219,21 @@ scanDirs.forEach(walkPhp);
 
 if (jsonMode) {
   console.log(JSON.stringify(report, null, 2));
+} else if (compactMode) {
+  console.log(
+    `SEO_AUDIT crit=${report.critical.length} warn=${report.warnings.length} info=${report.info.length} php=${report.stats.phpFilesScanned} tpl=${report.stats.templatePhpCount}`
+  );
+  for (const item of report.critical) {
+    const loc = item.line ? `${item.file}:${item.line}` : item.file;
+    console.log(`  [CRIT] ${item.code} ${loc} — ${item.message}`);
+  }
+  for (const item of report.warnings.slice(0, 15)) {
+    const loc = item.line ? `${item.file}:${item.line}` : item.file;
+    console.log(`  [WARN] ${item.code} ${loc} — ${item.message}`);
+  }
+  if (report.warnings.length > 15) {
+    console.log(`  ... +${report.warnings.length - 15} more WARN`);
+  }
 } else {
   console.log(`=== Bitrix SEO & GEO Code Audit: ${report.root} ===`);
   console.log(`PHP files scanned: ${report.stats.phpFilesScanned} (template.php: ${report.stats.templatePhpCount})`);

@@ -1945,6 +1945,59 @@ const clientScript = `
         ? DATA.structure.ajaxEndpoints.map(function (a) { return '<span class="tag mono">' + esc(a) + "</span>"; }).join("")
         : '<span class="text-xs muted">Не обнаружены</span>';
 
+    const hotBox = document.getElementById("gitHotspotsBox");
+    const coBox = document.getElementById("gitCoChangesBox");
+    const hotMeta = document.getElementById("gitChurnMeta");
+    if (hotMeta) {
+      hotMeta.textContent = DATA.git.isRepo
+        ? "Анализ " + (DATA.git.analyzedCommits90d || 0) + " коммитов за 90 дн."
+        : "Git не инициализирован";
+    }
+    if (hotBox) {
+      const hs = Array.isArray(DATA.git.hotspots) ? DATA.git.hotspots : [];
+      const maxC = hs.length > 0 ? Math.max(1, hs[0].commits || 1) : 1;
+      hotBox.innerHTML =
+        hs.length > 0
+          ? hs
+              .map(function (h) {
+                const w = Math.max(8, Math.round(((h.commits || 1) / maxC) * 100));
+                const dot = h.commits >= 8 ? "dot-err" : h.commits >= 4 ? "dot-warn" : "dot-ok";
+                return (
+                  '<div class="subcard col" style="gap:4px;">' +
+                  '<div class="row-between text-xs">' +
+                  '<span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + esc(h.file) + '">' +
+                  '<span class="dot ' + dot + '" style="margin-right:5px;"></span>' + esc(h.file) + "</span>" +
+                  '<span class="tag mono">' + esc(h.commits) + " комм.</span>" +
+                  "</div>" +
+                  '<div class="progress-track"><div class="progress-fill" style="width:' + w + '%;background:var(--primary);"></div></div>' +
+                  "</div>"
+                );
+              })
+              .join("")
+          : '<div class="subcard text-xs muted">Недостаточно истории коммитов за 90 дней.</div>';
+    }
+    if (coBox) {
+      const cc = Array.isArray(DATA.git.coChanges) ? DATA.git.coChanges : [];
+      coBox.innerHTML =
+        cc.length > 0
+          ? cc
+              .map(function (c) {
+                const dot = c.couplingPct >= 80 ? "dot-warn" : "dot-ok";
+                return (
+                  '<div class="subcard col" style="gap:3px;">' +
+                  '<div class="row-between text-xs">' +
+                  '<span class="tag tag-strong mono"><span class="dot ' + dot + '"></span>' + esc(c.couplingPct) + "% сцепка</span>" +
+                  '<span class="text-xs mono muted">' + esc(c.coCommits) + " совм. комм.</span>" +
+                  "</div>" +
+                  '<div class="mono text-xs" style="word-break:break-all;">' + esc(c.fileA) + "</div>" +
+                  '<div class="mono text-xs muted" style="word-break:break-all;">↔ ' + esc(c.fileB) + "</div>" +
+                  "</div>"
+                );
+              })
+              .join("")
+          : '<div class="subcard text-xs muted">Скрытые связки (≥3 совместных коммита и ≥60% сцепки) пока не выявлены.</div>';
+    }
+
     const qaBox = document.getElementById("qaFindingsBox");
     if (DATA.qaPreflight) {
       const items = []
@@ -2970,6 +3023,26 @@ const html = `<!DOCTYPE html>
           <div class="col" style="gap:5px;">
             <div class="text-xs muted" style="font-weight:600;">Публичные AJAX (/local/ajax/)</div>
             <div id="ajaxBadges" class="row"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel col">
+        <div class="row-between">
+          <div>
+            <h2 class="title-md">Горячие файлы и скрытые связки (Git, 90 дн.)</h2>
+            <div class="text-xs muted">Часто изменяемые зоны риска (Hotspots) и пары файлов, меняющиеся вместе (Hidden Co-Changes ≥ 60%).</div>
+          </div>
+          <span id="gitChurnMeta" class="tag mono">—</span>
+        </div>
+        <div class="grid-2">
+          <div class="col" style="gap:5px;">
+            <div class="text-xs muted" style="font-weight:600;">Top Hotspots (частота правок)</div>
+            <div id="gitHotspotsBox" class="col" style="gap:5px;"></div>
+          </div>
+          <div class="col" style="gap:5px;">
+            <div class="text-xs muted" style="font-weight:600;">Hidden Co-Changes (неявные связки)</div>
+            <div id="gitCoChangesBox" class="col" style="gap:5px;"></div>
           </div>
         </div>
       </div>

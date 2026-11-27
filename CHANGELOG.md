@@ -2,6 +2,23 @@
 
 All notable changes to the **1C-Bitrix Antigravity Ecosystem** are documented in this file.
 
+## [v3.1.0] - 2026-11-27
+
+### Added & Fixed (Sprint 8: Evidence Gate & Clean-Room 1C-Bitrix Codebase Intelligence)
+- **`PLUGIN-018` — Fail-Closed Evidence Gate for 10-Block CMS Checklist & `b_catalog_currency` Fix**:
+  - Split CMS checklist verification states into `auto_verified` (deterministic script proof), `operator_verified` (requires mandatory `evidenceSource`, `verifiedBy`, `verifiedAt`), `needs_setup`, and `not_applicable` (`schemaVersion: "2.0"`). Legacy or unproven `verified`/`operator_verified`/`auto_verified` entries are automatically downgraded Fail-Closed to `needs_setup` (CLI supports `--strict` exit code 2).
+  - Updated Command Center Dashboard (`bitrix-dashboard-render.mjs`) and IDE panel (`extension.js`) to visually distinguish script-verified vs manually-proven items, provide inline `evidenceSource` capture without losing focus, and surface Evidence Gate violations on the Blind Spots Radar.
+  - Corrected Bitrix currency table reference across scripts, templates, and skills (`b_currency` → `b_catalog_currency WHERE BASE='Y'`), explicitly separated kernel base currency from `b_option` (`sale.default_currency`), and embedded a ready Read-Only SQL snippet in Block 4.
+- **`PLUGIN-019` — Bitrix Doc Drift Checker (`bitrix-doc-drift.mjs`) & Optional Repowise MCP Rule**:
+  - Added zero-npm `antigravity-bitrix-core/scripts/bitrix-doc-drift.mjs` (`--json`, `--compact`, `--strict`) verifying that workspace paths, markdown links, and custom PHP FQCNs in `AGENTS.md` and `docs/memory/*` actually exist on disk; integrated into `bitrix-dashboard-data.mjs` and the Blind Spots Radar.
+  - Documented optional external `Repowise MCP` routing in `bitrix-orchestrator/SKILL.md` for large `1000+` file repositories (strictly MIT / zero bundled AGPL or Python dependencies).
+- **`PLUGIN-020` — Bitrix `/local/` Dependency, Blast-Radius & Dead-Code Graph (`bitrix-local-graph.mjs`)**:
+  - Added clean-room zero-npm static analyzer `antigravity-bitrix-core/scripts/bitrix-local-graph.mjs` tracing 1C-Bitrix-specific wiring (`IncludeComponent`, `EventManager::addEventHandler` / `AddEventHandler`, string-aware `urlrewrite.php`, `/local/ajax/*.php` JS/PHP calls, plus PHP `namespace`/`use`/FQCN/`require`).
+  - Supports `--impact <rel-file>` (direct + transitive BFS blast radius & `LOW/MEDIUM/HIGH` risk), `--dead-code` (unused custom components, AJAX endpoints, and classes), `--json`, and `--compact`.
+- **`PLUGIN-021` — 90-Day Git Hotspots, Hidden Co-Changes & CLI `--compact` Output Distiller**:
+  - Added 90-day `git log --name-only` churn analysis in `bitrix-dashboard-data.mjs` (Top-6 Hotspots + Hidden Co-Changes `≥ 3` commits & `≥ 60%` coupling, excluding bulk >25-file commits) rendered on Dashboard Tab «Git и /local/».
+  - Added token-saving `--compact` distilled output mode to `bitrix-qa-preflight.mjs`, `bitrix-design-gate.mjs`, and `bitrix-code-audit.mjs`.
+
 ## [v3.0.0] - 2026-11-24
 
 ### Added (Sprint 7: Marketing v2.0, Auto-Stack Detection, SHA-256 Lock & Prompt-Injection CI — 100% Roadmap Complete!)

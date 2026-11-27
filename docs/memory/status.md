@@ -2,8 +2,8 @@
 
 ## 1. Активный фокус (Active Focus)
 - **Конечная цель (North Star)**: создать эталонную, самоконтролирующуюся экосистему 1С-Битрикс D7 для Antigravity IDE, где каждый проект ведётся по измеримым спринтам с понятными дедлайнами, жёсткой проверкой смысла действий на всех уровнях агентов (`Cock-up Prevention`), сквозным контролем чеклистов приёмки и автоматическим накоплением обезличенного боевого опыта.
-- **Текущий этап**: **ВСЕ 7 СПРИНТОВ ЗАВЕРШЕНЫ (`16/16` задач бэклога, `100%` DoD, 5 плагинов + IDE-панель, локально готов релиз `v3.0.0`)**.
-- **Следующий шаг**: Живое тестирование `v3.0.0` на целевом Bitrix-проекте → публикация на GitHub (`git push` + `gh release create v3.0.0`).
+- **Текущий этап**: **ВСЕ 8 СПРИНТОВ ЗАВЕРШЕНЫ (`20/20` задач бэклога, `100%` DoD, 5 плагинов + IDE-панель, локально собран релиз `v3.1.0`)**.
+- **Следующий шаг**: Подтверждение оператора на `git push origin main` и публикацию GitHub Release `v3.1.0`.
 - **Бэклог**: [`BACKLOG_ECOSYSTEM.md`](../../BACKLOG_ECOSYSTEM.md)
 
 ---
@@ -12,7 +12,8 @@
 
 | Дата | Релиз / Задача | Выполненная работа | Est / Actual | Статус |
 |---|---|---|---|---|
-| **24.11.2026** | `v3.0.0` (`Спринт 7`) | `PLUGIN-015` (`marketing v2.0.0`: 39-pt LP audit, Paid/A-B analytics, AI Visibility) + `PLUGIN-016` (автодетект стека `--profile auto`, SHA-256 `plugins-lock.json`, `scripts/skill-security-scan.mjs` в CI) — **100% бэклога закрыто!** | `6.0 ч / 0.7 ч` | ✅ Завершено |
+| **27.11.2026** | `v3.1.0` (`Спринт 8`) | `PLUGIN-018` (Fail-Closed Evidence Gate в `bitrix-cms-checklist.mjs`/Dashboard/IDE + фикс `b_catalog_currency` + Read-Only SQL), `PLUGIN-019` (`bitrix-doc-drift.mjs` + Радар + правило Repowise MCP), `PLUGIN-020` (граф `/local/` `bitrix-local-graph.mjs`: `--impact` + `--dead-code`), `PLUGIN-021` (90-дн. Git Hotspots & Co-Changes в Дашборде + `--compact` в `qa`/`design`/`seo` CLI) | `9.5 ч / 1.3 ч` | ✅ Завершено |
+| **24.11.2026** | `v3.0.0` (`Спринт 7`) | `PLUGIN-015` (`marketing v2.0.0`: 39-pt LP audit, Paid/A-B analytics, AI Visibility) + `PLUGIN-016` (автодетект стека `--profile auto`, SHA-256 `plugins-lock.json`, `scripts/skill-security-scan.mjs` в CI) — опубликовано на GitHub! | `6.0 ч / 0.7 ч` | ✅ Опубликовано |
 | **24.11.2026** | `v2.7.0` (`Спринт 6`) | `PLUGIN-013` (Beads + Ralph-Loop + Git Worktree UI + Structured Contracts во всех 5 ревью-агентах) + `PLUGIN-014` (`manifest.json`, `bitrix-memory-search.mjs`, `hooks/hooks.json` + `bitrix-hook-runner.mjs`) | `8.0 ч / 0.7 ч` | ✅ Завершено |
 | **24.11.2026** | `v2.6.0` (`Спринт 5`) | `PLUGIN-011` (`seo-geo v3.0.0`: `agentic`/WebMCP, `local`, `content-gaps`, `ssrf-guard.mjs`) + `PLUGIN-012` (**новый 5-й плагин `antigravity-bitrix-design` v1.0.0** + `bitrix-design-gate.mjs` + сквозная интеграция в установщик, Дашборд, IDE-панель и CI) | `10.5 ч / 0.9 ч` | ✅ Завершено |
 | **24.11.2026** | `v2.5.0` (`PLUGIN-001`) | Live Anonymized Skill Collector (`bitrix-skill-collector.mjs`), Fail-Closed PII & Secret Sanitizer (10 классов + негативные тесты), 6-я вкладка Дашборда «Навыки и PR» + модальный PR-гейт в `extension.js` | `5.0 ч / 0.4 ч` | ✅ Завершено |

@@ -659,6 +659,9 @@ const gitInfo = {
   checkpoints: [],
   worktrees: [],
   recentCommits: [],
+  analyzedCommits90d: 0,
+  hotspots: [],
+  coChanges: [],
 };
 
 if (isGitRepo) {
@@ -702,6 +705,62 @@ if (isGitRepo) {
   for (const row of logRaw.split(/\r?\n/).filter(Boolean)) {
     const [hash, date, author, ...msgParts] = row.split("|");
     gitInfo.recentCommits.push({ hash, date, author, message: msgParts.join("|") });
+  }
+
+  // 90-day Git Hotspots & Hidden Co-Changes analyzer (PLUGIN-021)
+  const churnRaw =
+    runGit(["log", "--since=90 days ago", "--no-merges", "-n", "250", "--name-only", "--pretty=format:---COMMIT---"]) ||
+    "";
+  if (churnRaw) {
+    const fileCounts = new Map();
+    const pairCounts = new Map();
+    const commitsFiles = churnRaw
+      .split("---COMMIT---")
+      .map((chunk) =>
+        [
+          ...new Set(
+            chunk
+              .split(/\r?\n/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+          ),
+        ]
+      )
+      .filter((list) => list.length > 0);
+    gitInfo.analyzedCommits90d = commitsFiles.length;
+
+    for (const cFiles of commitsFiles) {
+      for (const f of cFiles) {
+        fileCounts.set(f, (fileCounts.get(f) || 0) + 1);
+      }
+      // Skip giant bulk commits (>25 files) from co-change coupling to avoid false noise
+      if (cFiles.length >= 2 && cFiles.length <= 25) {
+        const sorted = [...cFiles].sort();
+        for (let i = 0; i < sorted.length; i++) {
+          for (let j = i + 1; j < sorted.length; j++) {
+            const key = `${sorted[i]}|||${sorted[j]}`;
+            pairCounts.set(key, (pairCounts.get(key) || 0) + 1);
+          }
+        }
+      }
+    }
+
+    gitInfo.hotspots = [...fileCounts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 6)
+      .map(([file, commits]) => ({ file, commits }));
+
+    gitInfo.coChanges = [...pairCounts.entries()]
+      .filter(([, cnt]) => cnt >= 3)
+      .map(([key, coCommits]) => {
+        const [fileA, fileB] = key.split("|||");
+        const minTotal = Math.min(fileCounts.get(fileA) || coCommits, fileCounts.get(fileB) || coCommits);
+        const couplingPct = Math.min(100, Math.round((coCommits / Math.max(1, minTotal)) * 100));
+        return { fileA, fileB, coCommits, couplingPct };
+      })
+      .filter((x) => x.couplingPct >= 60)
+      .sort((a, b) => b.coCommits - a.coCommits || b.couplingPct - a.couplingPct)
+      .slice(0, 6);
   }
 }
 
