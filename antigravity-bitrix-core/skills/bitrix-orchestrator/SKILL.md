@@ -102,13 +102,14 @@ Cock-up Prevention (обязательно и для вложенных суба
 
 ---
 
-## 5. Cross-Plugin Delegation Map (4-Plugin Ecosystem)
+## 5. Cross-Plugin Delegation Map (5-Plugin Ecosystem)
 
 Automatically inspect `plugins.installed` from `bitrix-dashboard-data.mjs` and route specialist work:
-- **Backend / D7 / CRM / 1C / Memory**: `antigravity-bitrix-core` (`bitrix-d7-architecture`, `bitrix-ecommerce-crm-patterns`, `bitrix-code-review`, `bitrix-architect-reviewer`).
+- **Backend / D7 / CRM / 1C / Memory**: `antigravity-bitrix-core` (`bitrix-d7-architecture`, `bitrix-ecommerce-crm-patterns`, `bitrix-code-review`, `bitrix-architect-reviewer`, `bitrix-doc-drift.mjs`, `bitrix-local-graph.mjs`).
 - **SEO / GEO / Schema / Analytics / Reporting**: `antigravity-bitrix-seo-geo` (`bitrix-seo-audit`, `bitrix-seo-reporting`, `bitrix-seo-auditor`, `bitrix-schema-validator`).
 - **Testing / Browser QA / Click-Path / Pre-Launch**: `antigravity-bitrix-qa` (`bitrix-browser-qa`, `bitrix-click-path-audit`, `bitrix-production-audit`, `bitrix-qa-verifier`).
-- **Growth / ROI / Conversion Copy / UX Design**: `antigravity-bitrix-marketing` (`bitrix-product-lens`, `bitrix-conversion-copy`, `bitrix-campaigns-retention`, `bitrix-design-critique`, `bitrix-growth-strategist`).
+- **Growth / ROI / Conversion Copy / UX Critique**: `antigravity-bitrix-marketing` (`bitrix-product-lens`, `bitrix-conversion-copy`, `bitrix-landing-audit`, `bitrix-paid-ab-analytics`, `bitrix-growth-strategist`).
+- **Design Engineering / Motion Craft / Visual Gate**: `antigravity-bitrix-design` (`bitrix-design-taste`, `bitrix-motion-craft`, `bitrix-visual-gate`, `bitrix-design-director`).
 
 If a needed satellite plugin is not installed/enabled, flag it clearly to the operator instead of improvising blindly.
 
@@ -189,3 +190,17 @@ For **1C-Bitrix Catalog / Price-List Entity Extraction** (converting unstructure
   "confidence": 0.95
 }
 ```
+
+---
+
+## 11. Optional External Codebase Intelligence (`Repowise MCP` — Zero-Dependency Rule)
+
+Our Bitrix ecosystem ships MIT-licensed, zero-npm native tools (`bitrix-doc-drift.mjs`, `bitrix-local-graph.mjs`, `bitrix-memory-search.mjs`) and **never bundles AGPL-3.0 or Python/Tree-sitter dependencies**.
+However, if `ecosystem.mcps` detects an externally installed **`repowise`** MCP server on a large (`1000+` files) monorepo:
+- Prefer its 5 high-leverage graph tools for generic cross-file archaeology instead of brute-force grepping:
+  1. `get_context` — architectural snapshot & hot modules before planning;
+  2. `get_symbol` — fast cross-file callers/callees for a class or method;
+  3. `get_change_risk` — pre-edit blast-radius & co-change check;
+  4. `get_why` — Git commit rationale behind legacy code;
+  5. `get_dead_code` — candidate unused symbols.
+- Always pair it with our **Bitrix-native** `bitrix-local-graph.mjs` (because generic AST indexers do not trace Bitrix `IncludeComponent`, `addEventHandler`, `urlrewrite.php`, or `/local/ajax/*.php`) and `bitrix-doc-drift.mjs` (for `docs/memory/*` drift).

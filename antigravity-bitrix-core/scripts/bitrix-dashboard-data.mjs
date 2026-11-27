@@ -15,6 +15,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildCmsChecklist } from "./bitrix-cms-checklist.mjs";
+import { checkDocDrift } from "./bitrix-doc-drift.mjs";
 import { listLearnedSkills } from "./bitrix-skill-collector.mjs";
 
 const args = process.argv.slice(2);
@@ -1070,8 +1071,24 @@ if (fs.existsSync(lockPath)) {
   }
 }
 
+// 6.13. Documentation Drift Check (AGENTS.md & docs/memory/*, PLUGIN-019)
+const docDrift = checkDocDrift(rootDir);
+
 // 7. Automated Heuristic PM & Orchestrator Signals
 const pmSignals = [];
+if (docDrift && docDrift.summary.totalIssues > 0) {
+  const sampleRefs = docDrift.issues.slice(0, 3).map((x) => `${x.docFile}:${x.line} (${x.reference})`).join(", ");
+  pmSignals.push({
+    severity: "high",
+    track: "backend",
+    area: "Память / Doc Drift",
+    model: "flash",
+    fallback: "inherit",
+    title: `Doc Drift: ${docDrift.summary.totalIssues} устаревших ссылок в памяти`,
+    detail: `bitrix-doc-drift.mjs нашёл несуществующие пути/классы: ${sampleRefs}.`,
+    actionPrompt: `[Модель: flash | Режим: Solo]\nЗапусти node antigravity-bitrix-core/scripts/bitrix-doc-drift.mjs . --compact, исправь устаревшие пути/классы в AGENTS.md и docs/memory/* и подтверди DOC_DRIFT=CLEAN.`,
+  });
+}
 if (qaPreflight && Array.isArray(qaPreflight.critical) && qaPreflight.critical.length > 0) {
   const sampleFiles = [...new Set(qaPreflight.critical.map((c) => `${c.file}:${c.line}`))].slice(0, 4).join(", ");
   pmSignals.push({
@@ -1197,6 +1214,7 @@ const payload = {
   learnedSkills,
   pipelineRuns,
   pluginsLock,
+  docDrift,
   structure: {
     hasLocalDir: fs.existsSync(localDir),
     hasBitrixDir: fs.existsSync(path.join(rootDir, "bitrix")),

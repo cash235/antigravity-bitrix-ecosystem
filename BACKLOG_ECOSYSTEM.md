@@ -53,7 +53,7 @@
 | **Спринт 7** | `PLUGIN-015` | Расширение `antigravity-bitrix-marketing` v2.0 (39-pt LP audit, A/B, CPA/ROAS, AI Visibility по `marketing-skills`) | `Q2` | `M` | `3.0 ч` | `0.3 ч` | Выполнено (`100%` DoD) |
 | **Спринт 7** | `PLUGIN-016` | Автодетект стека 1С-Битрикс, `plugins-lock.json` (SHA-256), `--dry-run` и CI Prompt-Injection Scanner (`autoskills`) | `Q2` | `M` | `3.0 ч` | `0.4 ч` | Выполнено (`100%` DoD) |
 | **Спринт 8** | `PLUGIN-018` | Evidence Gate для 10-блочного чеклиста CMS (запрет `verified` без доказательства) и фикс `b_catalog_currency` | `Q1` | `M` | `2.0 ч` | `0.3 ч` | Выполнено (`100%` DoD) |
-| **Спринт 8** | `PLUGIN-019` | Bitrix Doc Drift Checker (`bitrix-doc-drift.mjs`) и опциональное правило оркестрации `Repowise MCP` | `Q2` | `S` | `2.0 ч` | `—` | В очереди |
+| **Спринт 8** | `PLUGIN-019` | Bitrix Doc Drift Checker (`bitrix-doc-drift.mjs`) и опциональное правило оркестрации `Repowise MCP` | `Q2` | `S` | `2.0 ч` | `0.3 ч` | Выполнено (`100%` DoD) |
 | **Спринт 8** | `PLUGIN-020` | Граф зависимостей `/local/`, Blast-Radius и поиск мёртвых компонентов/AJAX (`bitrix-local-graph.mjs`) | `Q2` | `L` | `3.5 ч` | `—` | В очереди |
 | **Спринт 8** | `PLUGIN-021` | Git Hotspots & скрытые Co-Changes (90 дней) в Дашборде + режим `--compact` (Output Distiller) в CLI | `Q2` | `M` | `2.0 ч` | `—` | В очереди |
 
@@ -258,13 +258,13 @@
   - [x] Пройдены `node --check`, негативный и позитивный тесты Evidence Gate, VM-проверка рендерера, `0 PII` и переустановка обновлённых плагинов в глобальный конфиг.
 
 ### `PLUGIN-019` — Bitrix Doc Drift Checker (`bitrix-doc-drift.mjs`) и опциональное правило оркестрации `Repowise MCP`
-- **Шкалы**: `[Q2: Важно + Не срочно]` · `[S: Простая]` · **Оценка (`Est`)**: `2.0 ч` · **Факт (`Actual`)**: `—`
+- **Шкалы**: `[Q2: Важно + Не срочно]` · `[S: Простая]` · **Оценка (`Est`)**: `2.0 ч` · **Факт (`Actual`)**: `0.3 ч`
 - **Бизнес-ценность**: автоматически ловит «протухшую» память проекта (ссылки в `AGENTS.md` и `docs/memory/*` на удалённые/переименованные файлы `/local/`, шаблоны, AJAX или PHP-классы), снижая риск галлюцинаций агента; при подключении внешнего `Repowise MCP` на гигантских репозиториях (`1000+` файлов) оркестратор умеет задействовать его без зависимостей и AGPL-кода в экосистеме.
 - **Чеклист приёмки (DoD)**:
-  - [ ] Создан zero-npm CLI `antigravity-bitrix-core/scripts/bitrix-doc-drift.mjs` (поддержка `--json` и `--compact`): сканирует `AGENTS.md`, `docs/memory/{README,codemap,decisions,status}.md` и проверяет, существуют ли упомянутые пути (`/local/...`, `docs/...`, `scripts/...`, `urlrewrite.php`) и PHP-классы/неймспейсы на диске.
-  - [ ] Результат проверки Doc Drift интегрирован в `bitrix-dashboard-data.mjs` (сигнал на Радаре «Слепых пятен» при обнаружении битых ссылок).
-  - [ ] В `antigravity-bitrix-core/skills/bitrix-orchestrator/SKILL.md` добавлен компактный блок опциональной маршрутизации на внешний `Repowise MCP` (5 ключевых тулов для крупных монорепо `1000+` файлов, с явной пометкой об отсутствии встроенной зависимости и AGPL-кода).
-  - [ ] Пройдены `node --check`, позитивный и негативный тесты (битый путь `/local/classes/Ghost.php` в временном `codemap.md` перехвачен Fail-Closed) и переустановка `antigravity-bitrix-core`.
+  - [x] Создан zero-npm CLI `antigravity-bitrix-core/scripts/bitrix-doc-drift.mjs` (поддержка `--json` и `--compact`): сканирует `AGENTS.md`, `docs/memory/{README,codemap,decisions,status}.md` и проверяет, существуют ли упомянутые пути (`/local/...`, `docs/...`, `scripts/...`, `urlrewrite.php`) и PHP-классы/неймспейсы на диске.
+  - [x] Результат проверки Doc Drift интегрирован в `bitrix-dashboard-data.mjs` (сигнал на Радаре «Слепых пятен» при обнаружении битых ссылок).
+  - [x] В `antigravity-bitrix-core/skills/bitrix-orchestrator/SKILL.md` добавлен компактный блок опциональной маршрутизации на внешний `Repowise MCP` (5 ключевых тулов для крупных монорепо `1000+` файлов, с явной пометкой об отсутствии встроенной зависимости и AGPL-кода).
+  - [x] Пройдены `node --check`, позитивный и негативный тесты (битый путь `/local/classes/Ghost.php` в временном `codemap.md` перехвачен Fail-Closed) и переустановка `antigravity-bitrix-core`.
 
 ### `PLUGIN-020` — Граф зависимостей `/local/`, Blast-Radius и поиск мёртвых компонентов/AJAX (`bitrix-local-graph.mjs`)
 - **Шкалы**: `[Q2: Важно + Не срочно]` · `[L: Крупная]` · **Оценка (`Est`)**: `3.5 ч` · **Факт (`Actual`)**: `—`

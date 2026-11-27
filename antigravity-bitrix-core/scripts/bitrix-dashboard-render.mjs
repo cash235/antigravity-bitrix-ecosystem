@@ -206,6 +206,20 @@ function buildDefaultBlindSpots(snap) {
       detail: `${top.file}:${top.line} — ${top.message}`,
     });
   }
+  if (snap.docDrift && snap.docDrift.summary?.totalIssues > 0) {
+    const cnt = snap.docDrift.summary.totalIssues;
+    const sample = (snap.docDrift.issues || [])
+      .slice(0, 2)
+      .map((x) => `${x.docFile}:${x.line} (${x.reference})`)
+      .join(", ");
+    spots.push({
+      severity: "warning",
+      badge: `DOC DRIFT · Память (${cnt})`,
+      metric: `${cnt} битых ссылок`,
+      title: "Память проекта разошлась с кодом (Doc Drift)",
+      detail: `В AGENTS.md / docs/memory/* найдены несуществующие пути или классы: ${sample}.`,
+    });
+  }
   if (snap.cmsChecklist?.evidenceGate && snap.cmsChecklist.evidenceGate.violationsCount > 0) {
     const cnt = snap.cmsChecklist.evidenceGate.violationsCount;
     const sample = (snap.cmsChecklist.evidenceGate.violations || [])
@@ -368,6 +382,7 @@ const viewModel = {
   },
   pipelineRuns: Array.isArray(snapshot.pipelineRuns) ? snapshot.pipelineRuns : [],
   pluginsLock: snapshot.pluginsLock || { exists: false, status: "missing", checkedCount: 0, driftedPlugins: [] },
+  docDrift: snapshot.docDrift || { verdict: "NO_MEMORY_DOCS", docsScanned: [], referencesChecked: 0, summary: { missingPaths: 0, missingClasses: 0, totalIssues: 0 }, issues: [] },
   backlog: {
     doneCount: snapshot.backlog?.doneCount ?? 0,
     openCount: snapshot.backlog?.openCount ?? 0,
