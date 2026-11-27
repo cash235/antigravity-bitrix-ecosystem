@@ -16,6 +16,11 @@ Never guess Bitrix class names, ORM column names, event codes, or REST parameter
    - Check official documentation (`dev.1c-bitrix.ru` / `docs.1c-bitrix.ru`) via `search_web`, OR
    - Inspect exact class/method signatures read-only inside `/bitrix/modules/<module>/lib/` when the kernel is present in the workspace.
 3. **Never Edit `/bitrix/`**: All extensions, overrides, classes, templates, components, and AJAX endpoints live strictly inside `/local/`.
+4. **Pre-Refactor Blast Radius Check (`bitrix-local-graph.mjs`)**: Before refactoring any shared `/local/` class, component, AJAX controller, or `init.php` event handler, run:
+   ```bash
+   node ~/.gemini/config/plugins/antigravity-bitrix-core/scripts/bitrix-local-graph.mjs . --impact <rel-file> --compact
+   ```
+   to see direct + transitive dependents (`use`, `IncludeComponent`, `addEventHandler`, `urlrewrite.php`, `/local/ajax/*`) and avoid breaking downstream templates or handlers.
 
 ---
 

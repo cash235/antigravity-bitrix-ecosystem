@@ -36,10 +36,11 @@ Run this audit before shipping or committing any non-trivial Bitrix change (or d
 - [ ] External HTTP/API calls have explicit timeouts, graceful error handling (`try/catch`), and caching where appropriate.
 - [ ] Multi-step DB / Catalog / CRM mutations handle partial failures cleanly without leaving inconsistent stock or orphan records.
 
-## 5. Automated Checks, Fail-Closed Verdict & 5-Axis Self-Check
+## 5. Automated Checks, Blast-Radius & Fail-Closed Verdict
 ```bash
 php -l <modified-php-files>
 node --check <modified-js-files>
+node ~/.gemini/config/plugins/antigravity-bitrix-core/scripts/bitrix-local-graph.mjs . --impact <modified-file> --compact
 ```
 
 ### Fail-Closed Review Contract

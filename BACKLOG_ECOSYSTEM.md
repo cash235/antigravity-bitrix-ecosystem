@@ -54,7 +54,7 @@
 | **Спринт 7** | `PLUGIN-016` | Автодетект стека 1С-Битрикс, `plugins-lock.json` (SHA-256), `--dry-run` и CI Prompt-Injection Scanner (`autoskills`) | `Q2` | `M` | `3.0 ч` | `0.4 ч` | Выполнено (`100%` DoD) |
 | **Спринт 8** | `PLUGIN-018` | Evidence Gate для 10-блочного чеклиста CMS (запрет `verified` без доказательства) и фикс `b_catalog_currency` | `Q1` | `M` | `2.0 ч` | `0.3 ч` | Выполнено (`100%` DoD) |
 | **Спринт 8** | `PLUGIN-019` | Bitrix Doc Drift Checker (`bitrix-doc-drift.mjs`) и опциональное правило оркестрации `Repowise MCP` | `Q2` | `S` | `2.0 ч` | `0.3 ч` | Выполнено (`100%` DoD) |
-| **Спринт 8** | `PLUGIN-020` | Граф зависимостей `/local/`, Blast-Radius и поиск мёртвых компонентов/AJAX (`bitrix-local-graph.mjs`) | `Q2` | `L` | `3.5 ч` | `—` | В очереди |
+| **Спринт 8** | `PLUGIN-020` | Граф зависимостей `/local/`, Blast-Radius и поиск мёртвых компонентов/AJAX (`bitrix-local-graph.mjs`) | `Q2` | `L` | `3.5 ч` | `0.4 ч` | Выполнено (`100%` DoD) |
 | **Спринт 8** | `PLUGIN-021` | Git Hotspots & скрытые Co-Changes (90 дней) в Дашборде + режим `--compact` (Output Distiller) в CLI | `Q2` | `M` | `2.0 ч` | `—` | В очереди |
 
 ---
@@ -267,13 +267,13 @@
   - [x] Пройдены `node --check`, позитивный и негативный тесты (битый путь `/local/classes/Ghost.php` в временном `codemap.md` перехвачен Fail-Closed) и переустановка `antigravity-bitrix-core`.
 
 ### `PLUGIN-020` — Граф зависимостей `/local/`, Blast-Radius и поиск мёртвых компонентов/AJAX (`bitrix-local-graph.mjs`)
-- **Шкалы**: `[Q2: Важно + Не срочно]` · `[L: Крупная]` · **Оценка (`Est`)**: `3.5 ч` · **Факт (`Actual`)**: `—`
+- **Шкалы**: `[Q2: Важно + Не срочно]` · `[L: Крупная]` · **Оценка (`Est`)**: `3.5 ч` · **Факт (`Actual`)**: `0.4 ч`
 - **Бизнес-ценность**: закрывает главный пробел общих AST-инструментов (включая Repowise) в 1С-Битрикс — понимает специфичные связи `IncludeComponent`, `EventManager::addEventHandler` / `AddEventHandler`, `urlrewrite.php`, `/local/ajax/*.php` и PHP `namespace`/`use`, заранее показывая радиус поражения правки (Blast Radius) и неиспользуемые кастомные компоненты/AJAX.
 - **Чеклист приёмки (DoD)**:
-  - [ ] Создан clean-room zero-npm скрипт `antigravity-bitrix-core/scripts/bitrix-local-graph.mjs` (MIT, Node.js 18+), индексирующий `/local/` и `urlrewrite.php`: PHP `namespace`/`class`/`use`, вызовы `IncludeComponent("ns:name")`, подписки `addEventHandler` / `AddEventHandler`, маршруты `urlrewrite.php` и обращения к `/local/ajax/*.php` из JS/PHP.
-  - [ ] Поддержаны режимы: `--impact <rel-file>` (прямые и транзитивные зависимые файлы + уровень риска `LOW/MEDIUM/HIGH`), `--dead-code` (кастомные компоненты `/local/components/`, `/local/ajax/*.php` и классы без входящих ссылок), `--json` и `--compact`.
-  - [ ] Указание на использование `bitrix-local-graph.mjs --impact` перед рефакторингом добавлено в `bitrix-d7-architecture/SKILL.md` и `bitrix-code-review/SKILL.md`.
-  - [ ] Пройдены `node --check`, автоматизированный тест на синтетическом Bitrix-фикстуре `/local/` (проверка прямых + транзитивных связей и поимки мёртвого AJAX/компонента) и переустановка `antigravity-bitrix-core`.
+  - [x] Создан clean-room zero-npm скрипт `antigravity-bitrix-core/scripts/bitrix-local-graph.mjs` (MIT, Node.js 18+), индексирующий `/local/` и `urlrewrite.php`: PHP `namespace`/`class`/`use`, вызовы `IncludeComponent("ns:name")`, подписки `addEventHandler` / `AddEventHandler`, маршруты `urlrewrite.php` и обращения к `/local/ajax/*.php` из JS/PHP.
+  - [x] Поддержаны режимы: `--impact <rel-file>` (прямые и транзитивные зависимые файлы + уровень риска `LOW/MEDIUM/HIGH`), `--dead-code` (кастомные компоненты `/local/components/`, `/local/ajax/*.php` и классы без входящих ссылок), `--json` и `--compact`.
+  - [x] Указание на использование `bitrix-local-graph.mjs --impact` перед рефакторингом добавлено в `bitrix-d7-architecture/SKILL.md` и `bitrix-code-review/SKILL.md`.
+  - [x] Пройдены `node --check`, автоматизированный тест на синтетическом Bitrix-фикстуре `/local/` (проверка прямых + транзитивных связей и поимки мёртвого AJAX/компонента) и переустановка `antigravity-bitrix-core`.
 
 ### `PLUGIN-021` — Git Hotspots & скрытые Co-Changes (90 дней) в Дашборде + режим `--compact` (Output Distiller) в CLI
 - **Шкалы**: `[Q2: Важно + Не срочно]` · `[M: Средняя]` · **Оценка (`Est`)**: `2.0 ч` · **Факт (`Actual`)**: `—`
