@@ -55,7 +55,7 @@ Ask in **2 compact rounds** (do not overwhelm with 20 questions at once):
 
 ### Round A1 — Platform, Geography & Domain Model
 1. **Редакция 1С-Битрикс и окружение**: редакция (Старт / Стандарт / Малый бизнес / Бизнес / Битрикс24 Коробка + ИМ + CRM), версия PHP (8.1–8.5), MySQL/MariaDB, BitrixVM / Redis / Автокомпозит, наличие Composer.
-2. **Бизнес-ниша, география и валюты**: что продаёт/предлагает проект, целевые страны/города, домены (боевой / тестовый), базовая валюта ядра (`RUB`/`BYN`/`USD`/`EUR`) и валюты витрины/отчётов.
+2. **Бизнес-ниша, география и валюты**: что продаёт/предлагает проект, целевые страны/города, домены (боевой / тестовый), базовая валюта ядра (`b_catalog_currency WHERE BASE='Y'`, например `RUB`/`BYN`/`USD`/`EUR`, отдельно от `b_option: sale.default_currency`) и валюты витрины/отчётов.
 3. **Ключевые сущности данных**: какие инфоблоки (каталог, новости, услуги, акции) и Highload-блоки (бренды, справочники, характеристики) планируются; будет ли складской учёт (`StoreControl`) и торговые предложения (SKU).
 
 ### Round A2 — Integrations, Frontend, Compliance & MVP Backlog
@@ -108,7 +108,7 @@ Read the reference templates from `~/.gemini/config/plugins/antigravity-bitrix-c
 4. **`docs/memory/decisions.md`** — ADR registry (Michael Nygard format) seeded with **`ADR-01`** capturing the foundational architecture & constraints collected in Step 2.
 5. **`docs/memory/status.md`** — Active focus, initial status entry, and explicit **Red Lines** section.
 6. **`docs/backlog.md`** — Prioritized task board with **North Star** goal, **2-Scale Priority** (`Q1–Q4` Eisenhower × `S/M/L/XL` complexity + `Est / Actual` hours), explicit **Business Value**, and per-task **Acceptance Checklist (DoD)** (`#001`, `#002`, ...).
-7. **`docs/memory/cms-checklist.json`** — Profile-tailored **10-Block 1C-Bitrix CMS Readiness Master Checklist** (generated via `node ~/.gemini/config/plugins/antigravity-bitrix-core/scripts/bitrix-cms-checklist.mjs . --archetype <store|crm_b24|services|corporate|minimal> --write`), covering environment/Cron, `main`, `iblock`, `catalog/currency`, `sale`, payments/delivery, `b_event` mail/SMS, Production Audit, SEO/GEO, and Read-Only Browser QA (`375/768/1440px`).
+7. **`docs/memory/cms-checklist.json`** — Profile-tailored **10-Block 1C-Bitrix CMS Readiness Master Checklist** with **Fail-Closed Evidence Gate** (generated via `node ~/.gemini/config/plugins/antigravity-bitrix-core/scripts/bitrix-cms-checklist.mjs . --archetype <store|crm_b24|services|corporate|minimal> --write`), covering environment/Cron, `main`, `iblock`, `catalog/currency` (`b_catalog_currency WHERE BASE='Y'` vs `b_option: sale.default_currency`), `sale`, payments/delivery, `b_event` mail/SMS, Production Audit, SEO/GEO, and Read-Only Browser QA (`375/768/1440px`). **Evidence Gate rule**: NEVER mark an item `operator_verified` without recording `evidenceSource` (actual SQL result / admin check), `verifiedBy`, and `verifiedAt` — unproven items are automatically downgraded to `needs_setup`.
 8. **`docs/daily/DD.MM.YY.md`** — First daily log entry documenting project onboarding and generated architecture map.
 
 ---

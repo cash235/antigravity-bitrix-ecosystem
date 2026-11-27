@@ -421,34 +421,66 @@ function activate(context) {
     if (!rootDir) return;
     const target = path.join(rootDir, "docs", "memory", "cms-checklist.json");
     const today = new Date().toISOString().slice(0, 10);
+    let downgradedCount = 0;
+
+    // Enforce Fail-Closed Evidence Gate before persisting to disk
+    let gatedBlocks = [];
+    const checklistModPath = path.join(CORE_SCRIPTS, "bitrix-cms-checklist.mjs");
+    if (fs.existsSync(checklistModPath)) {
+      const mod = await import(pathToFileURL(checklistModPath).href);
+      const fresh = mod.buildCmsChecklist(rootDir, { archetype: archetype || "store", force: true });
+      const incomingMap = new Map();
+      for (const b of Array.isArray(blocks) ? blocks : []) {
+        for (const it of Array.isArray(b.items) ? b.items : []) {
+          if (it && it.id) incomingMap.set(it.id, it);
+        }
+      }
+      const res = mod.enforceEvidenceGate(fresh.blocks, incomingMap);
+      downgradedCount = res.evidenceGate.violationsCount;
+      gatedBlocks = res.blocks;
+    } else {
+      gatedBlocks = Array.isArray(blocks) ? blocks : [];
+    }
+
     const payload = {
-      schemaVersion: "1.0",
+      schemaVersion: "2.0",
       archetype: archetype || "store",
       archetypeLabel: archetypeLabel || archetype || "store",
       updatedAt: today,
-      blocks: Array.isArray(blocks)
-        ? blocks.map((b) => ({
-            id: b.id,
-            number: b.number,
-            title: b.title,
-            module: b.module,
-            adminPath: b.adminPath,
-            items: Array.isArray(b.items)
-              ? b.items.map((it) => ({
-                  id: it.id,
-                  title: it.title,
-                  status: it.status || "needs_setup",
-                  note: it.note || "",
-                }))
-              : [],
-          }))
-        : [],
+      evidenceGate: {
+        passed: downgradedCount === 0,
+        violationsCount: downgradedCount,
+      },
+      blocks: gatedBlocks.map((b) => ({
+        id: b.id,
+        number: b.number,
+        title: b.title,
+        module: b.module,
+        adminPath: b.adminPath,
+        items: Array.isArray(b.items)
+          ? b.items.map((it) => ({
+              id: it.id,
+              title: it.title,
+              status: it.status || "needs_setup",
+              evidenceSource: it.evidenceSource || null,
+              verifiedBy: it.verifiedBy || null,
+              verifiedAt: it.verifiedAt || null,
+              note: it.note || "",
+            }))
+          : [],
+      })),
     };
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, JSON.stringify(payload, null, 2) + "\n", "utf8");
-    vscode.window.showInformationMessage(
-      `Мастер-чеклист 1С-Битрикс сохранён в docs/memory/cms-checklist.json (профиль: ${payload.archetype}).`
-    );
+    if (downgradedCount > 0) {
+      vscode.window.showWarningMessage(
+        `Evidence Gate: ${downgradedCount} пункт(ов) чеклиста без доказательства сброшены в needs_setup. Остальное сохранено в docs/memory/cms-checklist.json.`
+      );
+    } else {
+      vscode.window.showInformationMessage(
+        `Мастер-чеклист 1С-Битрикс сохранён в docs/memory/cms-checklist.json (профиль: ${payload.archetype}, Evidence Gate: PASS).`
+      );
+    }
     await refreshSnapshot();
     if (dashboardPanel) await renderDashboardIntoPanel(dashboardPanel, "knowledge");
   }

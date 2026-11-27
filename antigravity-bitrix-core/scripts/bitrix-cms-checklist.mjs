@@ -18,7 +18,15 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const VALID_STATUSES = new Set(["verified", "needs_setup", "not_applicable"]);
+const VALID_STATUSES = new Set(["auto_verified", "operator_verified", "needs_setup", "not_applicable"]);
+
+function isNonEmptyEvidence(val) {
+  return typeof val === "string" && val.trim().length >= 3;
+}
+
+function isValidDateStr(val) {
+  return typeof val === "string" && /^\d{4}-\d{2}-\d{2}/.test(val.trim());
+}
 
 const ARCHETYPE_LABELS = {
   store: "Интернет-магазин (E-commerce)",
@@ -248,13 +256,13 @@ function createTemplateBlocks(archetype, sig) {
       module: "catalog / currency",
       adminPath: "Магазин → Настройки → Валюты / Типы цен",
       blockPrompt:
-        "[Блок 4/10 · Торговый каталог и Валюты] Проверь базовую валюту ядра (b_currency), типы цен, НДС, единицы измерения, SKU и режим складского учёта (StoreControl) с защитой от рассинхронизации с 1С.",
+        "[Блок 4/10 · Торговый каталог и Валюты] Проверь базовую валюту ядра (b_catalog_currency WHERE BASE='Y') отдельно от b_option (sale.default_currency), типы цен, НДС, единицы измерения, SKU и режим складского учёта (StoreControl) с защитой от рассинхронизации с 1С. Выполни Read-Only SQL-сверку: SELECT CURRENCY, BASE, AMOUNT, AMOUNT_CNT FROM b_catalog_currency; SELECT MODULE_ID, NAME, VALUE FROM b_option WHERE MODULE_ID='sale' AND NAME='default_currency'; SELECT CURRENCY, COUNT(*) AS CNT FROM b_catalog_price GROUP BY CURRENCY; Зафиксируй фактический вывод в evidenceSource пункта B04-1.",
       items: [
         {
           id: "B04-1",
-          title: "Базовая валюта ядра (b_currency), курсы и правила округления",
-          hint: "Базовая валюта зафиксирована в Красных линиях; форматы вывода и копейки/округление проверены.",
-          adminPath: "Магазин → Настройки → Валюты",
+          title: "Базовая валюта ядра (b_catalog_currency, BASE='Y') vs b_option (sale.default_currency)",
+          hint: "Явно разделяйте базовую валюту ядра (b_catalog_currency WHERE BASE='Y' — менять в боевом проекте запрещено) и валюту по умолчанию модуля sale (b_option: sale.default_currency). Сверьте курсы (b_catalog_currency_rate) и валюты цен в b_catalog_price.",
+          adminPath: "Магазин → Настройки → Валюты (b_catalog_currency)",
           autoEvidence: null,
         },
         {
@@ -486,26 +494,211 @@ function createTemplateBlocks(archetype, sig) {
     },
   ];
 
+  const today = new Date().toISOString().slice(0, 10);
   return blocks.map((b) => {
     const defaultBlockNa = isNonEcom && ECOM_ONLY_BLOCKS.has(b.id);
     return {
       ...b,
       items: b.items.map((it) => {
+        const isAutoVerified = Boolean(it.autoVerified && it.autoEvidence);
         let status = "needs_setup";
-        if (defaultBlockNa) status = "not_applicable";
-        else if (it.autoVerified) status = "verified";
+        let evidenceSource = null;
+        let verifiedBy = null;
+        let verifiedAt = null;
+        if (defaultBlockNa) {
+          status = "not_applicable";
+        } else if (isAutoVerified) {
+          status = "auto_verified";
+          evidenceSource = it.autoEvidence;
+          verifiedBy = "bitrix-cms-checklist.mjs";
+          verifiedAt = today;
+        }
         return {
           id: it.id,
           title: it.title,
           hint: it.hint,
           adminPath: it.adminPath,
           status,
+          autoVerified: isAutoVerified,
           autoEvidence: it.autoEvidence || null,
+          evidenceSource,
+          verifiedBy,
+          verifiedAt,
+          evidenceGateDowngraded: false,
+          evidenceViolation: null,
           note: "",
         };
       }),
     };
   });
+}
+
+/**
+ * Enforce Fail-Closed Evidence Gate across checklist blocks:
+ * - `auto_verified` is allowed ONLY when deterministic `autoVerified === true` (and `autoEvidence` is non-empty).
+ * - `operator_verified` (and legacy `verified` without autoEvidence) REQUIRES non-empty `evidenceSource`, `verifiedBy`, and `verifiedAt`.
+ * - Any unproven verification claim is automatically downgraded to `needs_setup` and recorded in `violations`.
+ *
+ * @param {Array<any>} blocks
+ * @param {Map<string, any> | null} [savedItems]
+ */
+export function enforceEvidenceGate(blocks, savedItems = null) {
+  const today = new Date().toISOString().slice(0, 10);
+  /** @type {Array<{blockId: string, itemId: string, claimedStatus: string, missingFields: string[], reason: string}>} */
+  const violations = [];
+
+  const gatedBlocks = (Array.isArray(blocks) ? blocks : []).map((b) => ({
+    ...b,
+    items: (Array.isArray(b.items) ? b.items : []).map((it) => {
+      const prev = savedItems ? savedItems.get(it.id) : it;
+      const isAutoVerified = Boolean(it.autoVerified && it.autoEvidence);
+      if (!prev) {
+        return {
+          ...it,
+          evidenceGateDowngraded: false,
+          evidenceViolation: null,
+        };
+      }
+
+      const rawStatus = String(prev.status || "").trim();
+      const note = typeof prev.note === "string" ? prev.note : (typeof it.note === "string" ? it.note : "");
+      const evSource = typeof prev.evidenceSource === "string" ? prev.evidenceSource.trim() : "";
+      const verBy = typeof prev.verifiedBy === "string" ? prev.verifiedBy.trim() : "";
+      const verAt = typeof prev.verifiedAt === "string" ? prev.verifiedAt.trim() : "";
+
+      if (rawStatus === "not_applicable") {
+        return {
+          ...it,
+          status: "not_applicable",
+          evidenceSource: evSource || null,
+          verifiedBy: null,
+          verifiedAt: null,
+          evidenceGateDowngraded: false,
+          evidenceViolation: null,
+          note,
+        };
+      }
+
+      if (rawStatus === "needs_setup" || !rawStatus) {
+        if (isAutoVerified && savedItems) {
+          return {
+            ...it,
+            status: "auto_verified",
+            evidenceSource: it.autoEvidence,
+            verifiedBy: "bitrix-cms-checklist.mjs",
+            verifiedAt: today,
+            evidenceGateDowngraded: false,
+            evidenceViolation: null,
+            note,
+          };
+        }
+        return {
+          ...it,
+          status: "needs_setup",
+          evidenceSource: evSource || null,
+          verifiedBy: null,
+          verifiedAt: null,
+          evidenceGateDowngraded: false,
+          evidenceViolation: null,
+          note,
+        };
+      }
+
+      // Auto-verified claim (or legacy "verified" backed by deterministic autoVerified)
+      if (rawStatus === "auto_verified" || (rawStatus === "verified" && isAutoVerified)) {
+        if (isAutoVerified) {
+          return {
+            ...it,
+            status: "auto_verified",
+            evidenceSource: it.autoEvidence,
+            verifiedBy: "bitrix-cms-checklist.mjs",
+            verifiedAt: isValidDateStr(verAt) ? verAt : today,
+            evidenceGateDowngraded: false,
+            evidenceViolation: null,
+            note,
+          };
+        }
+        const reason = "Evidence Gate: статус auto_verified запрещён без подтверждения детерминированным автосканером (autoEvidence).";
+        violations.push({
+          blockId: b.id,
+          itemId: it.id,
+          claimedStatus: rawStatus,
+          missingFields: ["autoEvidence"],
+          reason,
+        });
+        return {
+          ...it,
+          status: "needs_setup",
+          evidenceSource: evSource || null,
+          verifiedBy: null,
+          verifiedAt: null,
+          evidenceGateDowngraded: true,
+          evidenceViolation: reason,
+          note,
+        };
+      }
+
+      // Manual operator_verified claim (or legacy "verified" when autoEvidence is null/unproven)
+      if (rawStatus === "operator_verified" || rawStatus === "verified") {
+        const missing = [];
+        if (!isNonEmptyEvidence(evSource)) missing.push("evidenceSource");
+        if (!verBy) missing.push("verifiedBy");
+        if (!isValidDateStr(verAt)) missing.push("verifiedAt");
+
+        if (missing.length === 0) {
+          return {
+            ...it,
+            status: "operator_verified",
+            evidenceSource: evSource,
+            verifiedBy: verBy,
+            verifiedAt: verAt,
+            evidenceGateDowngraded: false,
+            evidenceViolation: null,
+            note,
+          };
+        }
+
+        const reason = `Evidence Gate: статус «${rawStatus}» запрещён без доказательства (отсутствуют: ${missing.join(", ")}). Сброшено в needs_setup.`;
+        violations.push({
+          blockId: b.id,
+          itemId: it.id,
+          claimedStatus: rawStatus,
+          missingFields: missing,
+          reason,
+        });
+        return {
+          ...it,
+          status: "needs_setup",
+          evidenceSource: evSource || null,
+          verifiedBy: null,
+          verifiedAt: null,
+          evidenceGateDowngraded: true,
+          evidenceViolation: reason,
+          note,
+        };
+      }
+
+      return {
+        ...it,
+        status: isAutoVerified ? "auto_verified" : "needs_setup",
+        evidenceSource: isAutoVerified ? it.autoEvidence : (evSource || null),
+        verifiedBy: isAutoVerified ? "bitrix-cms-checklist.mjs" : null,
+        verifiedAt: isAutoVerified ? today : null,
+        evidenceGateDowngraded: false,
+        evidenceViolation: null,
+        note,
+      };
+    }),
+  }));
+
+  return {
+    blocks: gatedBlocks,
+    evidenceGate: {
+      passed: violations.length === 0,
+      violationsCount: violations.length,
+      violations,
+    },
+  };
 }
 
 /**
@@ -516,21 +709,39 @@ export function summarizeChecklist(blocks) {
   let totalItems = 0;
   let applicableItems = 0;
   let verifiedItems = 0;
+  let autoVerifiedItems = 0;
+  let operatorVerifiedItems = 0;
   let needsSetupItems = 0;
   let notApplicableItems = 0;
+  let downgradedItems = 0;
 
   const enrichedBlocks = blocks.map((b) => {
     const items = Array.isArray(b.items) ? b.items : [];
     let bVer = 0;
+    let bAuto = 0;
+    let bOp = 0;
     let bNeed = 0;
     let bNa = 0;
+    let bDown = 0;
     for (const it of items) {
       totalItems++;
+      if (it.evidenceGateDowngraded) {
+        bDown++;
+        downgradedItems++;
+      }
       if (it.status === "not_applicable") {
         bNa++;
         notApplicableItems++;
-      } else if (it.status === "verified") {
+      } else if (it.status === "auto_verified") {
+        bAuto++;
         bVer++;
+        autoVerifiedItems++;
+        verifiedItems++;
+        applicableItems++;
+      } else if (it.status === "operator_verified") {
+        bOp++;
+        bVer++;
+        operatorVerifiedItems++;
         verifiedItems++;
         applicableItems++;
       } else {
@@ -547,8 +758,11 @@ export function summarizeChecklist(blocks) {
         total: items.length,
         applicable: bApplicable,
         verified: bVer,
+        autoVerified: bAuto,
+        operatorVerified: bOp,
         needsSetup: bNeed,
         notApplicable: bNa,
+        downgraded: bDown,
         completionPct: pct,
       },
     };
@@ -562,15 +776,18 @@ export function summarizeChecklist(blocks) {
       totalItems,
       applicableItems,
       verifiedItems,
+      autoVerifiedItems,
+      operatorVerifiedItems,
       needsSetupItems,
       notApplicableItems,
+      downgradedItems,
       completionPct,
     },
   };
 }
 
 /**
- * Build or merge the 10-block CMS readiness checklist for `rootDir`.
+ * Build or merge the 10-block CMS readiness checklist for `rootDir` with Fail-Closed Evidence Gate.
  * @param {string} rootDir
  * @param {{ archetype?: string, force?: boolean, qaPreflight?: object | null }} [options]
  */
@@ -589,7 +806,7 @@ export function buildCmsChecklist(rootDir, options = {}) {
   const sig = scanLocalSignals(rootDir, options.qaPreflight || null);
   const freshBlocks = createTemplateBlocks(archetype, sig);
 
-  // Merge saved user statuses/notes into fresh template while refreshing live autoEvidence
+  // Merge saved user statuses/evidence/notes into fresh template while enforcing Evidence Gate
   const savedItems = new Map();
   if (existing && Array.isArray(existing.blocks)) {
     for (const b of existing.blocks) {
@@ -599,48 +816,42 @@ export function buildCmsChecklist(rootDir, options = {}) {
     }
   }
 
-  const mergedBlocks = freshBlocks.map((b) => ({
-    ...b,
-    items: b.items.map((it) => {
-      const prev = savedItems.get(it.id);
-      if (!prev) return it;
-      const status = VALID_STATUSES.has(prev.status) ? prev.status : it.status;
-      return {
-        ...it,
-        status,
-        note: typeof prev.note === "string" ? prev.note : "",
-      };
-    }),
-  }));
-
-  const { blocks, summary } = summarizeChecklist(mergedBlocks);
+  const gated = enforceEvidenceGate(freshBlocks, savedItems.size > 0 ? savedItems : null);
+  const { blocks, summary } = summarizeChecklist(gated.blocks);
   return {
-    schemaVersion: "1.0",
+    schemaVersion: "2.0",
     configured: Boolean(existing),
     path: "docs/memory/cms-checklist.json",
     archetype,
     archetypeLabel: ARCHETYPE_LABELS[archetype] || archetype,
     updatedAt: existing?.updatedAt || new Date().toISOString().slice(0, 10),
     isBitrixWorkspace: sig.isBitrixWorkspace,
+    evidenceGate: gated.evidenceGate,
     summary,
     blocks,
   };
 }
 
 /**
- * Save checklist JSON to `docs/memory/cms-checklist.json`.
+ * Save checklist JSON to `docs/memory/cms-checklist.json` after Fail-Closed Evidence Gate validation.
  * @param {string} rootDir
  * @param {ReturnType<typeof buildCmsChecklist>} data
  */
 export function saveCmsChecklist(rootDir, data) {
   const target = path.join(rootDir, "docs", "memory", "cms-checklist.json");
   fs.mkdirSync(path.dirname(target), { recursive: true });
+  const gated = enforceEvidenceGate(data.blocks || []);
+  data.evidenceGate = gated.evidenceGate;
   const toWrite = {
-    schemaVersion: "1.0",
+    schemaVersion: "2.0",
     archetype: data.archetype,
     archetypeLabel: data.archetypeLabel,
     updatedAt: new Date().toISOString().slice(0, 10),
-    blocks: data.blocks.map((b) => ({
+    evidenceGate: {
+      passed: gated.evidenceGate.passed,
+      violationsCount: gated.evidenceGate.violationsCount,
+    },
+    blocks: gated.blocks.map((b) => ({
       id: b.id,
       number: b.number,
       title: b.title,
@@ -650,6 +861,9 @@ export function saveCmsChecklist(rootDir, data) {
         id: it.id,
         title: it.title,
         status: VALID_STATUSES.has(it.status) ? it.status : "needs_setup",
+        evidenceSource: it.evidenceSource || null,
+        verifiedBy: it.verifiedBy || null,
+        verifiedAt: it.verifiedAt || null,
         note: it.note || "",
       })),
     })),
@@ -664,7 +878,7 @@ if (isMain) {
   const cliArgs = process.argv.slice(2);
   if (cliArgs.includes("--help") || cliArgs.includes("-h")) {
     console.log(
-      "Usage: node bitrix-cms-checklist.mjs [project-root] [--archetype store|services|corporate|crm_b24|minimal] [--write] [--force] [--json]"
+      "Usage: node bitrix-cms-checklist.mjs [project-root] [--archetype store|services|corporate|crm_b24|minimal] [--write] [--force] [--strict] [--json]"
     );
     process.exit(0);
   }
@@ -675,6 +889,7 @@ if (isMain) {
       : undefined;
   const writeMode = cliArgs.includes("--write");
   const forceMode = cliArgs.includes("--force");
+  const strictMode = cliArgs.includes("--strict");
   const jsonMode = cliArgs.includes("--json");
 
   let dirArg = null;
@@ -687,8 +902,10 @@ if (isMain) {
   }
   const rootDir = path.resolve(dirArg || process.cwd());
   const checklist = buildCmsChecklist(rootDir, { archetype: archetypeArg, force: forceMode });
+  const gateSnapshotBeforeWrite = checklist.evidenceGate;
   if (writeMode) {
     saveCmsChecklist(rootDir, checklist);
+    checklist.evidenceGate = gateSnapshotBeforeWrite;
     checklist.configured = true;
   }
 
@@ -696,15 +913,29 @@ if (isMain) {
     console.log(JSON.stringify(checklist, null, 2));
   } else {
     const s = checklist.summary;
+    const eg = checklist.evidenceGate;
     console.log(`=== 1C-Bitrix 10-Block CMS Readiness Checklist (${checklist.archetypeLabel}) ===`);
     console.log(
-      `Progress: ${s.verifiedItems}/${s.applicableItems} verified (${s.completionPct}%) · ${s.needsSetupItems} needs setup · ${s.notApplicableItems} N/A`
+      `Progress: ${s.verifiedItems}/${s.applicableItems} verified (${s.completionPct}% | auto: ${s.autoVerifiedItems}, operator: ${s.operatorVerifiedItems}) · ${s.needsSetupItems} needs setup · ${s.notApplicableItems} N/A`
     );
+    console.log(
+      eg.passed
+        ? `Evidence Gate: PASS (0 unproven items)`
+        : `Evidence Gate: FAIL-CLOSED — downgraded ${eg.violationsCount} unproven item(s) to needs_setup:`
+    );
+    if (!eg.passed) {
+      for (const v of eg.violations) {
+        console.log(`  [DOWNGRADED] ${v.itemId} (claimed: ${v.claimedStatus}) — missing: ${v.missingFields.join(", ")}`);
+      }
+    }
     for (const b of checklist.blocks) {
       console.log(
-        `  [${b.id}] ${b.number}. ${b.title} — ${b.stats.verified}/${b.stats.applicable} (${b.stats.completionPct}%)${b.stats.applicable === 0 ? " [N/A]" : ""}`
+        `  [${b.id}] ${b.number}. ${b.title} — ${b.stats.verified}/${b.stats.applicable} (auto:${b.stats.autoVerified} / op:${b.stats.operatorVerified}, ${b.stats.completionPct}%)${b.stats.applicable === 0 ? " [N/A]" : ""}`
       );
     }
     if (writeMode) console.log(`Saved: ${path.join(rootDir, "docs", "memory", "cms-checklist.json")}`);
+  }
+  if (strictMode && !checklist.evidenceGate.passed) {
+    process.exit(2);
   }
 }

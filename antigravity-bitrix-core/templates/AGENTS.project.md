@@ -13,6 +13,6 @@
 ## 2. Инварианты этого проекта
 - **Редакция / Стек**: {{BITRIX_EDITION}} | PHP {{PHP_VERSION}} | {{HOSTING_STACK}}
 - **Домены / Контуры**: {{DOMAINS_SUMMARY}}
-- **Базовая валюта ядра (`b_currency`)**: {{BASE_CURRENCY}} *(менять запрещено)*
+- **Базовая валюта ядра (`b_catalog_currency`, `BASE='Y'`)**: {{BASE_CURRENCY}} *(менять запрещено; отдельно от `b_option: sale.default_currency`)*
 - **Регламент деплоя**: {{DEPLOY_WORKFLOW}}
 - **Главные «Красные линии»**: {{RED_LINES_SHORT}}

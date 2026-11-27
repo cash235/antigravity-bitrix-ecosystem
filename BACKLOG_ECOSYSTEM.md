@@ -2,7 +2,7 @@
 
 > **Конечная цель (North Star)**: создать эталонную, самоконтролирующуюся экосистему 1С-Битрикс D7 для Antigravity IDE, где каждый проект ведётся по измеримым спринтам с понятными дедлайнами, жёсткой проверкой смысла действий на всех уровнях агентов (`Cock-up Prevention`), сквозным контролем чеклистов приёмки и автоматическим накоплением обезличенного боевого опыта.
 >
-> **Текущий фокус**: **ВСЕ 7 СПРИНТОВ ЗАВЕРШЕНЫ (`16/16`, `100%` DoD, 5 плагинов + IDE-панель, `v3.0.0`)** → готов локальный приёмочный тест на реальном Bitrix-проекте и публикация релиза `v3.0.0` на GitHub.
+> **Текущий фокус**: **Спринт 8 (v3.1.0)** — `PLUGIN-018` (Evidence Gate для 10-блочного чеклиста CMS и фикс `b_catalog_currency`) + clean-room Codebase Intelligence для 1С-Битрикс по мотивам `Repowise` (`PLUGIN-019`..`PLUGIN-021`, строго MIT / Zero-npm). Предыдущие 7 спринтов (`16/16`, `v3.0.0`) опубликованы на GitHub.
 
 ---
 
@@ -52,7 +52,10 @@
 | **Спринт 6** | `PLUGIN-014` | Память v2.0: `manifest.json`, Hooks-конвейер, локальный поиск и `.antigravity-plugin` (`obsidian-mind` + `ECC`) | `Q2` | `M` | `3.5 ч` | `0.4 ч` | Выполнено (`100%` DoD) |
 | **Спринт 7** | `PLUGIN-015` | Расширение `antigravity-bitrix-marketing` v2.0 (39-pt LP audit, A/B, CPA/ROAS, AI Visibility по `marketing-skills`) | `Q2` | `M` | `3.0 ч` | `0.3 ч` | Выполнено (`100%` DoD) |
 | **Спринт 7** | `PLUGIN-016` | Автодетект стека 1С-Битрикс, `plugins-lock.json` (SHA-256), `--dry-run` и CI Prompt-Injection Scanner (`autoskills`) | `Q2` | `M` | `3.0 ч` | `0.4 ч` | Выполнено (`100%` DoD) |
-| **Спринт 8** | `PLUGIN-018` | Evidence Gate для 10-блочного чеклиста CMS (запрет `verified` без доказательства) и фикс `b_catalog_currency` | `Q1` | `M` | `2.0 ч` | `—` | В очереди |
+| **Спринт 8** | `PLUGIN-018` | Evidence Gate для 10-блочного чеклиста CMS (запрет `verified` без доказательства) и фикс `b_catalog_currency` | `Q1` | `M` | `2.0 ч` | `0.3 ч` | Выполнено (`100%` DoD) |
+| **Спринт 8** | `PLUGIN-019` | Bitrix Doc Drift Checker (`bitrix-doc-drift.mjs`) и опциональное правило оркестрации `Repowise MCP` | `Q2` | `S` | `2.0 ч` | `—` | В очереди |
+| **Спринт 8** | `PLUGIN-020` | Граф зависимостей `/local/`, Blast-Radius и поиск мёртвых компонентов/AJAX (`bitrix-local-graph.mjs`) | `Q2` | `L` | `3.5 ч` | `—` | В очереди |
+| **Спринт 8** | `PLUGIN-021` | Git Hotspots & скрытые Co-Changes (90 дней) в Дашборде + режим `--compact` (Output Distiller) в CLI | `Q2` | `M` | `2.0 ч` | `—` | В очереди |
 
 ---
 
@@ -242,14 +245,41 @@
 
 ---
 
-## Спринт 8 — Доверие к чеклисту и Evidence Gate (`Q1`, `Est: 2.0 ч`)
+## Спринт 8 — Доверие к чеклисту (Evidence Gate) и Codebase Intelligence для 1С-Битрикс (`Q1`/`Q2`, `Est: 9.5 ч`)
 
 ### `PLUGIN-018` — Evidence Gate для 10-блочного чеклиста CMS (запрет `verified` без доказательства) и фикс `b_catalog_currency`
-- **Шкалы**: `[Q1: Важно + Срочно]` · `[M: Средняя]` · **Оценка (`Est`)**: `2.0 ч` · **Факт (`Actual`)**: `—`
+- **Шкалы**: `[Q1: Важно + Срочно]` · `[M: Средняя]` · **Оценка (`Est`)**: `2.0 ч` · **Факт (`Actual`)**: `0.3 ч`
 - **Бизнес-ценность**: исключает ложно-зелёные пункты в `cms-checklist.json` (когда пункт помечен пройденным без фактического SQL-запроса или проверки в админке), возвращая 100% доверие к статусам готовности магазина.
 - **Чеклист приёмки (DoD)**:
-  - [ ] В `bitrix-cms-checklist.mjs` разделить статусы на `auto_verified` (подтверждено детерминированным скриптом), `operator_verified` (ручное подтверждение с обязательным фактом) и `needs_setup`, а также запретить статус `verified` для пунктов с `autoEvidence: null` без заполненных полей `evidenceSource`, `verifiedBy` и `verifiedAt`.
-  - [ ] В `bitrix-dashboard-render.mjs` визуально различать «Проверено скриптом» и «Подтверждено вручную (с доказательством)», а пункты без `evidenceSource` автоматически помечать как требующие проверки.
-  - [ ] Исправить имя таблицы в блоке `B04-1` (`bitrix-cms-checklist.mjs` и `bitrix-project-init/SKILL.md`): `b_currency` → `b_catalog_currency` (`BASE='Y'`), явно разделить базовую валюту ядра и `b_option` (`sale.default_currency`), а в `blockPrompt` блока 4 встроить готовый Read-Only SQL-сниппет сверки `b_catalog_currency` и `b_catalog_price`.
-  - [ ] Добавить проверку целостности Evidence Gate в `bitrix-cms-checklist.mjs` (валидация при `--write` / `--json`).
-  - [ ] Пройдены `node --check`, VM-проверка рендерера, `0 PII` и переустановка обновлённых плагинов в глобальный конфиг.
+  - [x] В `bitrix-cms-checklist.mjs` разделить статусы на `auto_verified` (подтверждено детерминированным скриптом), `operator_verified` (ручное подтверждение с обязательным фактом) и `needs_setup`, а также запретить статус `verified` для пунктов с `autoEvidence: null` без заполненных полей `evidenceSource`, `verifiedBy` и `verifiedAt`.
+  - [x] В `bitrix-dashboard-render.mjs` (и `extension.js`) визуально различать «Проверено скриптом» и «Подтверждено вручную (с доказательством)», дать ввод `evidenceSource`, а пункты без `evidenceSource` автоматически помечать как требующие проверки.
+  - [x] Исправить имя таблицы в блоке `B04-1` (`bitrix-cms-checklist.mjs`, `bitrix-project-init/SKILL.md`, `bitrix-bootstrap.mjs`, `templates/AGENTS.project.md`, `bitrix-ecommerce-crm-patterns/SKILL.md`, `bitrix-production-audit/SKILL.md`): `b_currency` → `b_catalog_currency` (`BASE='Y'`), явно разделить базовую валюту ядра и `b_option` (`sale.default_currency`), а в `blockPrompt` блока 4 встроить готовый Read-Only SQL-сниппет сверки `b_catalog_currency` и `b_catalog_price`.
+  - [x] Добавить проверку целостности Evidence Gate в `bitrix-cms-checklist.mjs` (валидация при `--write` / `--json`).
+  - [x] Пройдены `node --check`, негативный и позитивный тесты Evidence Gate, VM-проверка рендерера, `0 PII` и переустановка обновлённых плагинов в глобальный конфиг.
+
+### `PLUGIN-019` — Bitrix Doc Drift Checker (`bitrix-doc-drift.mjs`) и опциональное правило оркестрации `Repowise MCP`
+- **Шкалы**: `[Q2: Важно + Не срочно]` · `[S: Простая]` · **Оценка (`Est`)**: `2.0 ч` · **Факт (`Actual`)**: `—`
+- **Бизнес-ценность**: автоматически ловит «протухшую» память проекта (ссылки в `AGENTS.md` и `docs/memory/*` на удалённые/переименованные файлы `/local/`, шаблоны, AJAX или PHP-классы), снижая риск галлюцинаций агента; при подключении внешнего `Repowise MCP` на гигантских репозиториях (`1000+` файлов) оркестратор умеет задействовать его без зависимостей и AGPL-кода в экосистеме.
+- **Чеклист приёмки (DoD)**:
+  - [ ] Создан zero-npm CLI `antigravity-bitrix-core/scripts/bitrix-doc-drift.mjs` (поддержка `--json` и `--compact`): сканирует `AGENTS.md`, `docs/memory/{README,codemap,decisions,status}.md` и проверяет, существуют ли упомянутые пути (`/local/...`, `docs/...`, `scripts/...`, `urlrewrite.php`) и PHP-классы/неймспейсы на диске.
+  - [ ] Результат проверки Doc Drift интегрирован в `bitrix-dashboard-data.mjs` (сигнал на Радаре «Слепых пятен» при обнаружении битых ссылок).
+  - [ ] В `antigravity-bitrix-core/skills/bitrix-orchestrator/SKILL.md` добавлен компактный блок опциональной маршрутизации на внешний `Repowise MCP` (5 ключевых тулов для крупных монорепо `1000+` файлов, с явной пометкой об отсутствии встроенной зависимости и AGPL-кода).
+  - [ ] Пройдены `node --check`, позитивный и негативный тесты (битый путь `/local/classes/Ghost.php` в временном `codemap.md` перехвачен Fail-Closed) и переустановка `antigravity-bitrix-core`.
+
+### `PLUGIN-020` — Граф зависимостей `/local/`, Blast-Radius и поиск мёртвых компонентов/AJAX (`bitrix-local-graph.mjs`)
+- **Шкалы**: `[Q2: Важно + Не срочно]` · `[L: Крупная]` · **Оценка (`Est`)**: `3.5 ч` · **Факт (`Actual`)**: `—`
+- **Бизнес-ценность**: закрывает главный пробел общих AST-инструментов (включая Repowise) в 1С-Битрикс — понимает специфичные связи `IncludeComponent`, `EventManager::addEventHandler` / `AddEventHandler`, `urlrewrite.php`, `/local/ajax/*.php` и PHP `namespace`/`use`, заранее показывая радиус поражения правки (Blast Radius) и неиспользуемые кастомные компоненты/AJAX.
+- **Чеклист приёмки (DoD)**:
+  - [ ] Создан clean-room zero-npm скрипт `antigravity-bitrix-core/scripts/bitrix-local-graph.mjs` (MIT, Node.js 18+), индексирующий `/local/` и `urlrewrite.php`: PHP `namespace`/`class`/`use`, вызовы `IncludeComponent("ns:name")`, подписки `addEventHandler` / `AddEventHandler`, маршруты `urlrewrite.php` и обращения к `/local/ajax/*.php` из JS/PHP.
+  - [ ] Поддержаны режимы: `--impact <rel-file>` (прямые и транзитивные зависимые файлы + уровень риска `LOW/MEDIUM/HIGH`), `--dead-code` (кастомные компоненты `/local/components/`, `/local/ajax/*.php` и классы без входящих ссылок), `--json` и `--compact`.
+  - [ ] Указание на использование `bitrix-local-graph.mjs --impact` перед рефакторингом добавлено в `bitrix-d7-architecture/SKILL.md` и `bitrix-code-review/SKILL.md`.
+  - [ ] Пройдены `node --check`, автоматизированный тест на синтетическом Bitrix-фикстуре `/local/` (проверка прямых + транзитивных связей и поимки мёртвого AJAX/компонента) и переустановка `antigravity-bitrix-core`.
+
+### `PLUGIN-021` — Git Hotspots & скрытые Co-Changes (90 дней) в Дашборде + режим `--compact` (Output Distiller) в CLI
+- **Шкалы**: `[Q2: Важно + Не срочно]` · `[M: Средняя]` · **Оценка (`Est`)**: `2.0 ч` · **Факт (`Actual`)**: `—`
+- **Бизнес-ценность**: показывает самые «горячие» (рискованные) файлы и неявные пары файлов, которые постоянно правятся вместе (Hidden Co-Changes за 90 дней), а флаг `--compact` в CLI-сканерах экономит 60–80% токенов контекста при массовых прогонах.
+- **Чеклист приёмки (DoD)**:
+  - [ ] В `bitrix-dashboard-data.mjs` добавлен 90-дневный анализ `git log --name-only`: расчёт **Top Hotspots** (топ файлов по частоте изменений) и **Hidden Co-Changes** (пары файлов, менявшиеся вместе `≥ 3` раз с коэффициентом сцепки `≥ 60%`).
+  - [ ] В `bitrix-dashboard-render.mjs` на вкладке «Git и /local/» добавлен компактный блок **«Горячие файлы и скрытые связки (90 дн.)»** в строгом стиле Antigravity IDE (без визуального шума).
+  - [ ] Добавлен флаг `--compact` (сжатый вывод: итог + критичные/высокие строки без дублирования) в `bitrix-qa-preflight.mjs`, `bitrix-design-gate.mjs` и `bitrix-code-audit.mjs`.
+  - [ ] Пройдены `node --check`, VM-тест рендерера (`webview` + `artifact`), smoke-тесты `--compact` на всех 3 сканерах, `skill-security-scan.mjs`, `prepare-release.mjs --dry-run` и переустановка обновлённых плагинов.

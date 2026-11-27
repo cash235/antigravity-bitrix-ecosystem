@@ -328,7 +328,7 @@ const replacements = {
   "{{PHP_VERSION}}": envCheck.php ? envCheck.php.replace(/^PHP\s+/i, "").split(" ")[0] : "8.2+",
   "{{HOSTING_STACK}}": "(уточнить: BitrixVM / Nginx+PHP-FPM / Redis / Автокомпозит)",
   "{{DOMAINS_SUMMARY}}": "(уточнить боевой и staging домены)",
-  "{{BASE_CURRENCY}}": "(уточнить базовую валюту b_currency)",
+  "{{BASE_CURRENCY}}": "(уточнить базовую валюту b_catalog_currency WHERE BASE='Y' и b_option sale.default_currency)",
   "{{DEPLOY_WORKFLOW}}": "(уточнить: Git + SSH / SFTP, staging -> prod)",
   "{{RED_LINES_SHORT}}": "Не трогать /bitrix/, не коммитить секреты, уточнить бизнес-ограничения в status.md",
   "{{PRIMARY_DOMAIN}}": "example.com (уточнить)",
@@ -511,10 +511,14 @@ if (!dryRun) {
 const cmsChecklistSeed = buildCmsChecklist(targetDir, { archetype: profile, force: true });
 const cmsChecklistJsonContent = JSON.stringify(
   {
-    schemaVersion: "1.0",
+    schemaVersion: "2.0",
     archetype: cmsChecklistSeed.archetype,
     archetypeLabel: cmsChecklistSeed.archetypeLabel,
     updatedAt: `${yyyy}-${mm}-${dd}`,
+    evidenceGate: {
+      passed: Boolean(cmsChecklistSeed.evidenceGate?.passed ?? true),
+      violationsCount: Number(cmsChecklistSeed.evidenceGate?.violationsCount ?? 0),
+    },
     blocks: cmsChecklistSeed.blocks.map((b) => ({
       id: b.id,
       number: b.number,
@@ -525,6 +529,9 @@ const cmsChecklistJsonContent = JSON.stringify(
         id: it.id,
         title: it.title,
         status: it.status,
+        evidenceSource: it.evidenceSource || null,
+        verifiedBy: it.verifiedBy || null,
+        verifiedAt: it.verifiedAt || null,
         note: it.note || "",
       })),
     })),

@@ -206,6 +206,20 @@ function buildDefaultBlindSpots(snap) {
       detail: `${top.file}:${top.line} — ${top.message}`,
     });
   }
+  if (snap.cmsChecklist?.evidenceGate && snap.cmsChecklist.evidenceGate.violationsCount > 0) {
+    const cnt = snap.cmsChecklist.evidenceGate.violationsCount;
+    const sample = (snap.cmsChecklist.evidenceGate.violations || [])
+      .slice(0, 3)
+      .map((v) => v.itemId)
+      .join(", ");
+    spots.push({
+      severity: "warning",
+      badge: `EVIDENCE GATE · CMS (${cnt})`,
+      metric: `${cnt} без факта`,
+      title: "Пункты чеклиста CMS сброшены: нет доказательства",
+      detail: `Статусы без evidenceSource (${sample}) переведены в «Требует настройки». Зафиксируйте SQL/проверку в админке.`,
+    });
+  }
   if (snap.contextBudget?.status === "needs_trim") {
     spots.push({
       severity: "warning",
@@ -327,7 +341,19 @@ const viewModel = {
     configured: false,
     archetype: "store",
     archetypeLabel: "Интернет-магазин (E-commerce)",
-    summary: { blocksCount: 0, totalItems: 0, applicableItems: 0, verifiedItems: 0, needsSetupItems: 0, notApplicableItems: 0, completionPct: 0 },
+    evidenceGate: { passed: true, violationsCount: 0, violations: [] },
+    summary: {
+      blocksCount: 0,
+      totalItems: 0,
+      applicableItems: 0,
+      verifiedItems: 0,
+      autoVerifiedItems: 0,
+      operatorVerifiedItems: 0,
+      needsSetupItems: 0,
+      notApplicableItems: 0,
+      downgradedItems: 0,
+      completionPct: 0,
+    },
     blocks: [],
   },
   learnedSkills: snapshot.learnedSkills || {
@@ -1352,23 +1378,51 @@ const clientScript = `
   const openCmsBlocks = new Set();
   let cmsOpenInitialized = false;
 
+  function isValidEvStr(val) {
+    return typeof val === "string" && val.trim().length >= 3;
+  }
+
   function recalcDraftCmsSummary() {
-    let totalItems = 0, applicableItems = 0, verifiedItems = 0, needsSetupItems = 0, notApplicableItems = 0;
+    let totalItems = 0, applicableItems = 0, verifiedItems = 0, autoVerifiedItems = 0, operatorVerifiedItems = 0, needsSetupItems = 0, notApplicableItems = 0, missingEvidenceItems = 0;
     (draftCmsChecklist.blocks || []).forEach(function (b) {
-      let bVer = 0, bNeed = 0, bNa = 0;
+      let bVer = 0, bAuto = 0, bOp = 0, bNeed = 0, bNa = 0, bMissing = 0;
       (b.items || []).forEach(function (it) {
         totalItems++;
-        if (it.status === "not_applicable") { bNa++; notApplicableItems++; }
-        else if (it.status === "verified") { bVer++; verifiedItems++; applicableItems++; }
-        else { bNeed++; needsSetupItems++; applicableItems++; }
+        if (it.status === "not_applicable") {
+          bNa++;
+          notApplicableItems++;
+        } else if (it.status === "auto_verified" && it.autoVerified) {
+          bAuto++;
+          bVer++;
+          autoVerifiedItems++;
+          verifiedItems++;
+          applicableItems++;
+        } else if (it.status === "operator_verified" && isValidEvStr(it.evidenceSource)) {
+          bOp++;
+          bVer++;
+          operatorVerifiedItems++;
+          verifiedItems++;
+          applicableItems++;
+        } else {
+          if (it.status === "operator_verified" && !isValidEvStr(it.evidenceSource)) {
+            bMissing++;
+            missingEvidenceItems++;
+          }
+          bNeed++;
+          needsSetupItems++;
+          applicableItems++;
+        }
       });
       const bApp = (b.items || []).length - bNa;
       b.stats = {
         total: (b.items || []).length,
         applicable: bApp,
         verified: bVer,
+        autoVerified: bAuto,
+        operatorVerified: bOp,
         needsSetup: bNeed,
         notApplicable: bNa,
+        missingEvidence: bMissing,
         completionPct: bApp > 0 ? Math.round((bVer / bApp) * 100) : 100,
       };
     });
@@ -1377,8 +1431,11 @@ const clientScript = `
       totalItems: totalItems,
       applicableItems: applicableItems,
       verifiedItems: verifiedItems,
+      autoVerifiedItems: autoVerifiedItems,
+      operatorVerifiedItems: operatorVerifiedItems,
       needsSetupItems: needsSetupItems,
       notApplicableItems: notApplicableItems,
+      missingEvidenceItems: missingEvidenceItems,
       completionPct: applicableItems > 0 ? Math.round((verifiedItems / applicableItems) * 100) : 100,
     };
   }
@@ -1407,7 +1464,8 @@ const clientScript = `
     const progLabel = document.getElementById("cmsProgressLabel");
     if (progLabel) {
       progLabel.textContent =
-        "Проверено " + s.verifiedItems + "/" + s.applicableItems + " (" + s.completionPct + "%) · Требует настройки: " +
+        "Проверено " + s.verifiedItems + "/" + s.applicableItems + " (" + s.completionPct + "%) · Скриптом: " +
+        s.autoVerifiedItems + " · Вручную: " + s.operatorVerifiedItems + " · Настроить: " +
         s.needsSetupItems + " · Н/П: " + s.notApplicableItems;
     }
     const progBar = document.getElementById("cmsProgressBar");
@@ -1416,12 +1474,35 @@ const clientScript = `
       progBar.style.background = s.completionPct >= 80 ? "var(--success)" : "var(--primary)";
     }
 
+    const egBanner = document.getElementById("cmsEvidenceBanner");
+    if (egBanner) {
+      const eg = draftCmsChecklist.evidenceGate || { passed: true, violationsCount: 0, violations: [] };
+      if (s.missingEvidenceItems > 0 || eg.violationsCount > 0) {
+        egBanner.classList.remove("hidden");
+        const parts = [];
+        if (eg.violationsCount > 0) {
+          const ids = (eg.violations || []).map(function (v) { return v.itemId; }).join(", ");
+          parts.push("Сброшено Evidence Gate при загрузке (" + eg.violationsCount + "): " + ids + " — отсутствовало доказательство.");
+        }
+        if (s.missingEvidenceItems > 0) {
+          parts.push("Заполните поле «Доказательство» (SQL / экран админки / URL) для " + s.missingEvidenceItems + " ручных пунктов перед сохранением — иначе они будут сброшены в «Требует настройки».");
+        }
+        egBanner.innerHTML =
+          '<div class="row text-xs"><span class="dot dot-warn"></span><strong>Evidence Gate (Fail-Closed):</strong> ' +
+          esc(parts.join(" ")) + "</div>";
+      } else {
+        egBanner.classList.add("hidden");
+        egBanner.innerHTML = "";
+      }
+    }
+
     const filterBox = document.getElementById("cmsFilterBar");
     if (filterBox) {
       const filters = [
         { k: "all", l: "Все (" + s.totalItems + ")" },
         { k: "needs_setup", l: "Требует настройки (" + s.needsSetupItems + ")" },
-        { k: "verified", l: "Проверено (" + s.verifiedItems + ")" },
+        { k: "auto_verified", l: "Скриптом (" + s.autoVerifiedItems + ")" },
+        { k: "operator_verified", l: "Вручную (" + s.operatorVerifiedItems + ")" },
         { k: "not_applicable", l: "Не применимо (" + s.notApplicableItems + ")" },
       ];
       filterBox.innerHTML = filters
@@ -1442,10 +1523,14 @@ const clientScript = `
     const htmlBlocks = draftCmsChecklist.blocks
       .map(function (b) {
         const visibleItems = (b.items || []).filter(function (it) {
-          return state.cmsFilter === "all" || it.status === state.cmsFilter;
+          if (state.cmsFilter === "all") return true;
+          if (state.cmsFilter === "needs_setup") {
+            return it.status === "needs_setup" || (it.status === "operator_verified" && !isValidEvStr(it.evidenceSource));
+          }
+          return it.status === state.cmsFilter;
         });
         if (visibleItems.length === 0) return "";
-        const st = b.stats || { verified: 0, applicable: 0, completionPct: 0, needsSetup: 0 };
+        const st = b.stats || { verified: 0, autoVerified: 0, operatorVerified: 0, applicable: 0, completionPct: 0, needsSetup: 0 };
         const dot = st.applicable === 0 ? "dot-muted" : st.needsSetup === 0 ? "dot-ok" : "dot-warn";
         if (!cmsOpenInitialized && st.needsSetup > 0) {
           openCmsBlocks.add(b.id);
@@ -1461,24 +1546,65 @@ const clientScript = `
 
         const itemsHtml = visibleItems
           .map(function (it) {
-            const itDot = it.status === "verified" ? "dot-ok" : it.status === "not_applicable" ? "dot-muted" : "dot-warn";
+            const isAuto = it.status === "auto_verified" && it.autoVerified;
+            const isOpValid = it.status === "operator_verified" && isValidEvStr(it.evidenceSource);
+            const isOpMissing = it.status === "operator_verified" && !isValidEvStr(it.evidenceSource);
+            const itDot = isAuto || isOpValid ? "dot-ok" : it.status === "not_applicable" ? "dot-muted" : "dot-warn";
+
+            const statusBadge = isAuto
+              ? '<span class="tag tag-success"><span class="dot dot-ok"></span>Проверено скриптом</span>'
+              : isOpValid
+              ? '<span class="tag tag-strong"><span class="dot dot-ok"></span>Подтверждено вручную</span>'
+              : isOpMissing
+              ? '<span class="tag tag-warning"><span class="dot dot-warn"></span>Нужно доказательство</span>'
+              : "";
+
+            const evidenceTag = isOpValid
+              ? '<span class="tag mono">Факт: ' + esc(it.evidenceSource) +
+                (it.verifiedBy || it.verifiedAt ? " (" + esc(it.verifiedBy || "operator") + (it.verifiedAt ? " · " + esc(it.verifiedAt) : "") + ")" : "") +
+                "</span>"
+              : "";
+
+            const violationHtml = it.evidenceGateDowngraded && it.evidenceViolation
+              ? '<div class="text-xs text-warning" style="margin-top:2px;">⚠ ' + esc(it.evidenceViolation) + "</div>"
+              : "";
+
+            const showEvidenceInput = it.status === "operator_verified" || it.evidenceGateDowngraded;
+            const evidenceInputHtml = showEvidenceInput
+              ? '<div class="row" style="gap:6px;margin-top:4px;width:100%;">' +
+                '<input type="text" class="input cms-evidence-input" style="flex:1;min-width:240px;' +
+                (isOpMissing ? "border-color:var(--warning);" : "") +
+                '" data-cms-block="' + esc(b.id) + '" data-cms-item="' + esc(it.id) +
+                '" placeholder="Доказательство (SQL-вывод / раздел админки / URL — обязательно для ручного подтверждения)..." value="' +
+                esc(it.evidenceSource || "") + '" />' +
+                "</div>"
+              : "";
+
+            const autoOptHtml = it.autoVerified
+              ? '<option value="auto_verified"' + (it.status === "auto_verified" ? " selected" : "") + ">Проверено скриптом</option>"
+              : "";
+
             return (
               '<div class="subcard col" style="gap:5px;">' +
               '<div class="row-between" style="align-items:flex-start;">' +
               '<div class="col" style="gap:2px;flex:1;min-width:220px;">' +
-              '<div class="row" style="gap:6px;"><span class="dot ' + itDot + '"></span><strong class="text-xs">' + esc(it.title) + "</strong></div>" +
+              '<div class="row" style="gap:6px;"><span class="dot ' + itDot + '"></span><strong class="text-xs">' + esc(it.title) + "</strong>" + statusBadge + "</div>" +
               '<div class="text-xs muted">' + esc(it.hint || "") + "</div>" +
               '<div class="row" style="gap:5px;margin-top:2px;">' +
               '<span class="tag mono">' + esc(it.adminPath || b.adminPath || "") + "</span>" +
               (it.autoEvidence ? '<span class="tag tag-strong">Автоскан: ' + esc(it.autoEvidence) + "</span>" : "") +
+              evidenceTag +
               "</div>" +
+              violationHtml +
               "</div>" +
-              '<select class="select cms-item-select" data-cms-block="' + esc(b.id) + '" data-cms-item="' + esc(it.id) + '" style="min-width:160px;">' +
+              '<select class="select cms-item-select" data-cms-block="' + esc(b.id) + '" data-cms-item="' + esc(it.id) + '" style="min-width:185px;">' +
               '<option value="needs_setup"' + (it.status === "needs_setup" ? " selected" : "") + ">Требует настройки</option>" +
-              '<option value="verified"' + (it.status === "verified" ? " selected" : "") + ">Проверено</option>" +
+              autoOptHtml +
+              '<option value="operator_verified"' + (it.status === "operator_verified" ? " selected" : "") + ">Подтверждено вручную</option>" +
               '<option value="not_applicable"' + (it.status === "not_applicable" ? " selected" : "") + ">Не применимо</option>" +
               "</select>" +
               "</div>" +
+              evidenceInputHtml +
               "</div>"
             );
           })
@@ -2113,20 +2239,80 @@ const clientScript = `
     }
 
     if (ev.target.closest("#saveCmsChecklistBtn")) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      let downgradedCount = 0;
+      const sanitizedBlocks = (draftCmsChecklist.blocks || []).map(function (b) {
+        return {
+          id: b.id,
+          number: b.number,
+          title: b.title,
+          module: b.module,
+          adminPath: b.adminPath,
+          items: (b.items || []).map(function (it) {
+            let st = it.status || "needs_setup";
+            let evSrc = typeof it.evidenceSource === "string" ? it.evidenceSource.trim() : "";
+            let vBy = it.verifiedBy || null;
+            let vAt = it.verifiedAt || null;
+            if (st === "auto_verified") {
+              if (!it.autoVerified) {
+                st = "needs_setup";
+                vBy = null;
+                vAt = null;
+                downgradedCount++;
+              } else {
+                evSrc = it.autoEvidence || evSrc;
+                vBy = "bitrix-cms-checklist.mjs";
+                vAt = vAt || todayIso;
+              }
+            } else if (st === "operator_verified") {
+              if (!isValidEvStr(evSrc)) {
+                st = "needs_setup";
+                vBy = null;
+                vAt = null;
+                it.status = "needs_setup";
+                it.evidenceGateDowngraded = true;
+                it.evidenceViolation = "Evidence Gate: не заполнено поле «Доказательство» (SQL / экран админки / URL).";
+                downgradedCount++;
+              } else {
+                vBy = vBy || "operator";
+                vAt = vAt || todayIso;
+              }
+            } else {
+              vBy = null;
+              vAt = null;
+            }
+            return {
+              id: it.id,
+              title: it.title,
+              status: st,
+              autoVerified: Boolean(it.autoVerified),
+              autoEvidence: it.autoEvidence || null,
+              evidenceSource: evSrc || null,
+              verifiedBy: vBy,
+              verifiedAt: vAt,
+              note: it.note || "",
+            };
+          }),
+        };
+      });
+      if (downgradedCount > 0) {
+        renderCmsChecklist();
+        showToast("Evidence Gate: " + downgradedCount + " пункт(ов) без доказательства сброшены в «Требует настройки»");
+      }
       if (vscode) {
         vscode.postMessage({
           type: "saveCmsChecklist",
           archetype: draftCmsChecklist.archetype,
           archetypeLabel: CMS_ARCHETYPE_LABELS[draftCmsChecklist.archetype] || draftCmsChecklist.archetype,
-          blocks: draftCmsChecklist.blocks,
+          blocks: sanitizedBlocks,
         });
       } else {
         const jsonStr = JSON.stringify(
-          { schemaVersion: "1.0", archetype: draftCmsChecklist.archetype, blocks: draftCmsChecklist.blocks },
+          { schemaVersion: "2.0", archetype: draftCmsChecklist.archetype, blocks: sanitizedBlocks },
           null,
           2
         );
-        copyText("Сохрани чеклист в docs/memory/cms-checklist.json:\\n" + jsonStr, "JSON чеклиста 1С-Битрикс скопирован");
+        copyText("Сохрани чеклист в docs/memory/cms-checklist.json:\\n" + jsonStr, "JSON чеклиста 1С-Битрикс (Evidence Gate) скопирован");
       }
       return;
     }
@@ -2305,15 +2491,56 @@ const clientScript = `
     if (cmsSel && cmsSel.dataset.cmsBlock && cmsSel.dataset.cmsItem) {
       const bId = cmsSel.dataset.cmsBlock;
       const iId = cmsSel.dataset.cmsItem;
+      const todayIso = new Date().toISOString().slice(0, 10);
       openCmsBlocks.add(bId);
       (draftCmsChecklist.blocks || []).forEach(function (b) {
         if (b.id !== bId) return;
         (b.items || []).forEach(function (it) {
-          if (it.id === iId) it.status = cmsSel.value;
+          if (it.id !== iId) return;
+          it.status = cmsSel.value;
+          it.evidenceGateDowngraded = false;
+          it.evidenceViolation = null;
+          if (it.status === "operator_verified") {
+            it.verifiedBy = it.verifiedBy || "operator";
+            it.verifiedAt = it.verifiedAt || todayIso;
+          } else if (it.status === "auto_verified" && it.autoVerified) {
+            it.evidenceSource = it.autoEvidence;
+            it.verifiedBy = "bitrix-cms-checklist.mjs";
+            it.verifiedAt = todayIso;
+          } else {
+            it.verifiedBy = null;
+            it.verifiedAt = null;
+          }
         });
       });
       renderCmsChecklist();
-      showToast("Статус обновлён — нажмите «Сохранить чеклист»");
+      showToast(
+        cmsSel.value === "operator_verified"
+          ? "Укажите доказательство (SQL / админка / URL) и нажмите «Сохранить чеклист»"
+          : "Статус обновлён — нажмите «Сохранить чеклист»"
+      );
+      return;
+    }
+    const cmsEvIn = ev.target.closest(".cms-evidence-input");
+    if (cmsEvIn && cmsEvIn.dataset.cmsBlock && cmsEvIn.dataset.cmsItem) {
+      const bId = cmsEvIn.dataset.cmsBlock;
+      const iId = cmsEvIn.dataset.cmsItem;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      openCmsBlocks.add(bId);
+      (draftCmsChecklist.blocks || []).forEach(function (b) {
+        if (b.id !== bId) return;
+        (b.items || []).forEach(function (it) {
+          if (it.id !== iId) return;
+          it.evidenceSource = cmsEvIn.value.trim();
+          if (isValidEvStr(it.evidenceSource)) {
+            it.verifiedBy = it.verifiedBy || "operator";
+            it.verifiedAt = it.verifiedAt || todayIso;
+            it.evidenceGateDowngraded = false;
+            it.evidenceViolation = null;
+          }
+        });
+      });
+      renderCmsChecklist();
       return;
     }
     if (ev.target && ev.target.id === "cmsArchetypeSelect") {
@@ -2347,6 +2574,26 @@ const clientScript = `
         DATA.learnedSkills.readyCount = DATA.learnedSkills.skills.filter(function (s) { return !s.excluded && !s.blocked; }).length;
         renderLearnedSkills();
       }
+    }
+  });
+
+  document.addEventListener("input", function (ev) {
+    const cmsEvIn = ev.target.closest(".cms-evidence-input");
+    if (cmsEvIn && cmsEvIn.dataset.cmsBlock && cmsEvIn.dataset.cmsItem) {
+      const bId = cmsEvIn.dataset.cmsBlock;
+      const iId = cmsEvIn.dataset.cmsItem;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      (draftCmsChecklist.blocks || []).forEach(function (b) {
+        if (b.id !== bId) return;
+        (b.items || []).forEach(function (it) {
+          if (it.id !== iId) return;
+          it.evidenceSource = cmsEvIn.value;
+          if (isValidEvStr(it.evidenceSource)) {
+            it.verifiedBy = it.verifiedBy || "operator";
+            it.verifiedAt = it.verifiedAt || todayIso;
+          }
+        });
+      });
     }
   });
 
@@ -2574,6 +2821,7 @@ const html = `<!DOCTYPE html>
             <div id="cmsProgressBar" class="progress-fill" style="width:0%;background:var(--primary);"></div>
           </div>
         </div>
+        <div id="cmsEvidenceBanner" class="subcard hidden" style="border-color:var(--warning);"></div>
         <div id="cmsFilterBar" class="row"></div>
         <div id="cmsChecklistBlocks" class="col" style="gap:6px;"></div>
       </div>

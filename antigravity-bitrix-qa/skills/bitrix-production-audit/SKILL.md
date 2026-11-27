@@ -30,7 +30,7 @@ git log --oneline -10
 ### Lens 2 — Data, Stock & Migration Integrity
 - Schema/iblock migrations are idempotent (`IF NOT EXISTS`) and have a documented rollback plan.
 - Stock reservations, deductions, and CRM realizations are idempotent (no double-deduction on retry/refresh).
-- Base kernel currency (`b_currency.BASE = 'Y'`) untouched; monetary values rounded cleanly to 2 decimals.
+- Base kernel currency (`b_catalog_currency.BASE = 'Y'`, distinct from `b_option: sale.default_currency`) untouched; monetary values rounded cleanly to 2 decimals.
 
 ### Lens 3 — External APIs, Payments & 1C Webhooks
 - All external HTTP calls use BitrixVM-safe `\Bitrix\Main\Web\HttpClient` (`useCurl => false`) with explicit timeouts and `try/catch` fallbacks.

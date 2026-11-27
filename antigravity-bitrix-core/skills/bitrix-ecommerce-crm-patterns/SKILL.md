@@ -19,7 +19,7 @@ Use this skill when building or maintaining online stores, B2B catalogs, custom 
 - **Role-Based Stock Control**: Restrict manual stock overrides in custom admin forms to an explicit whitelist/role helper rather than granting blanket edit rights to all managers.
 
 ## 2. Multicurrency Architecture (`currency`)
-- **Never Change Base Kernel Currency Mid-Project**: `b_currency.BASE = 'Y'` anchors historical rates in `b_catalog_currency_rate` and stored prices. Keep one stable base currency and convert storefront/report values dynamically via a dedicated `CurrencyService`.
+- **Never Change Base Kernel Currency Mid-Project**: `b_catalog_currency.BASE = 'Y'` anchors historical rates in `b_catalog_currency_rate` and stored prices in `b_catalog_price` (distinct from `b_option` `sale.default_currency`). Keep one stable base currency and convert storefront/report values dynamically via a dedicated `CurrencyService`.
 - **Clean Bank Rates in DB**: Store clean official exchange rates (e.g., Central Bank via daily Bitrix agent) in `b_catalog_currency_rate`; apply commercial markups only in code (`CurrencyService::convertPrice()`) so cost/margin reports remain exact.
 - **Rounding Precision**: Persist monetary amounts rounded strictly to 2 decimal places (`round($val, 2)`) and recalculate order/deal totals server-side on every product row update.
 
