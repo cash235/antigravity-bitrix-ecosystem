@@ -2,8 +2,8 @@
 
 ## 1. Активный фокус (Active Focus)
 - **Конечная цель (North Star)**: создать эталонную, самоконтролирующуюся экосистему 1С-Битрикс D7 для Antigravity IDE, где каждый проект ведётся по измеримым спринтам с понятными дедлайнами, жёсткой проверкой смысла действий на всех уровнях агентов (`Cock-up Prevention`), сквозным контролем чеклистов приёмки и автоматическим накоплением обезличенного боевого опыта.
-- **Текущий этап**: **ВСЕ 8 СПРИНТОВ ЗАВЕРШЕНЫ (`20/20` задач бэклога, `100%` DoD, 5 плагинов + IDE-панель, локально собран релиз `v3.1.0`)**.
-- **Следующий шаг**: Подтверждение оператора на `git push origin main` и публикацию GitHub Release `v3.1.0`.
+- **Текущий этап**: **ВСЕ 9 СПРИНТОВ ЗАВЕРШЕНЫ (`27/27` задач бэклога, `100%` DoD, 5 плагинов + IDE-панель, локально собран и установлен релиз `v3.2.0`)**.
+- **Следующий шаг**: Подтверждение оператора на `git push origin main` и публикацию GitHub Release `v3.2.0`.
 - **Бэклог**: [`BACKLOG_ECOSYSTEM.md`](../../BACKLOG_ECOSYSTEM.md)
 
 ---
@@ -12,7 +12,8 @@
 
 | Дата | Релиз / Задача | Выполненная работа | Est / Actual | Статус |
 |---|---|---|---|---|
-| **27.11.2026** | `v3.1.0` (`Спринт 8`) | `PLUGIN-018` (Fail-Closed Evidence Gate в `bitrix-cms-checklist.mjs`/Dashboard/IDE + фикс `b_catalog_currency` + Read-Only SQL), `PLUGIN-019` (`bitrix-doc-drift.mjs` + Радар + правило Repowise MCP), `PLUGIN-020` (граф `/local/` `bitrix-local-graph.mjs`: `--impact` + `--dead-code`), `PLUGIN-021` (90-дн. Git Hotspots & Co-Changes в Дашборде + `--compact` в `qa`/`design`/`seo` CLI) | `9.5 ч / 1.3 ч` | ✅ Завершено |
+| **03.12.2026** | `v3.2.0` (`Спринт 9 + PR #1`) | `PLUGIN-027` (`cron_agents.php` dual-mode + `0-byte auto_lock`), `PLUGIN-028` (Nginx `CSP frame-ancestors` / Вебвизор), `PLUGIN-022` (Pragmatic GitHub Flow + 7 статусов), `PLUGIN-026` (`bitrix-impact-analyzer.mjs`, тройной `bitrix-doc-drift.mjs`, двусторонний PR-центр + `skill-pr-check.yml`), `PLUGIN-025` (`bitrix-test-runner.mjs`, `docs/qa/registry.json`, 3-кнопочный триаж), `PLUGIN-024` (`bitrix-deploy-engine.mjs`, `Stage -> Prod`, Hard Stage Gate, `release-backup-*`), `PLUGIN-023` (комфортный UI `13.5–14px`, вкладка «Релиз, Деплой и Тесты»), CI `@v5` + Node `[20, 22, 24]` | `16.0 ч / 2.6 ч` | ✅ Локально завершено |
+| **27.11.2026** | `v3.1.0` (`Спринт 8`) | `PLUGIN-018` (Fail-Closed Evidence Gate в `bitrix-cms-checklist.mjs`/Dashboard/IDE + фикс `b_catalog_currency` + Read-Only SQL), `PLUGIN-019` (`bitrix-doc-drift.mjs` + Радар + правило Repowise MCP), `PLUGIN-020` (граф `/local/` `bitrix-local-graph.mjs`: `--impact` + `--dead-code`), `PLUGIN-021` (90-дн. Git Hotspots & Co-Changes в Дашборде + `--compact` в `qa`/`design`/`seo` CLI) | `9.5 ч / 1.3 ч` | ✅ Опубликовано |
 | **24.11.2026** | `v3.0.0` (`Спринт 7`) | `PLUGIN-015` (`marketing v2.0.0`: 39-pt LP audit, Paid/A-B analytics, AI Visibility) + `PLUGIN-016` (автодетект стека `--profile auto`, SHA-256 `plugins-lock.json`, `scripts/skill-security-scan.mjs` в CI) — опубликовано на GitHub! | `6.0 ч / 0.7 ч` | ✅ Опубликовано |
 | **24.11.2026** | `v2.7.0` (`Спринт 6`) | `PLUGIN-013` (Beads + Ralph-Loop + Git Worktree UI + Structured Contracts во всех 5 ревью-агентах) + `PLUGIN-014` (`manifest.json`, `bitrix-memory-search.mjs`, `hooks/hooks.json` + `bitrix-hook-runner.mjs`) | `8.0 ч / 0.7 ч` | ✅ Завершено |
 | **24.11.2026** | `v2.6.0` (`Спринт 5`) | `PLUGIN-011` (`seo-geo v3.0.0`: `agentic`/WebMCP, `local`, `content-gaps`, `ssrf-guard.mjs`) + `PLUGIN-012` (**новый 5-й плагин `antigravity-bitrix-design` v1.0.0** + `bitrix-design-gate.mjs` + сквозная интеграция в установщик, Дашборд, IDE-панель и CI) | `10.5 ч / 0.9 ч` | ✅ Завершено |

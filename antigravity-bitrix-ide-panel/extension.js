@@ -10,6 +10,7 @@ const { pathToFileURL } = require("node:url");
 const PLUGINS_ROOT = path.join(os.homedir(), ".gemini", "config", "plugins");
 const CORE_SCRIPTS = path.join(PLUGINS_ROOT, "antigravity-bitrix-core", "scripts");
 const QA_SCRIPT = path.join(PLUGINS_ROOT, "antigravity-bitrix-qa", "scripts", "bitrix-qa-preflight.mjs");
+const QA_RUNNER_SCRIPT = path.join(PLUGINS_ROOT, "antigravity-bitrix-qa", "scripts", "bitrix-test-runner.mjs");
 
 function getWorkspaceRoot() {
   const folders = vscode.workspace.workspaceFolders;
@@ -81,9 +82,9 @@ function renderSidebarHtml(snapshot, errorText, rootDir) {
       margin: 0;
       padding: 10px 12px 16px;
       font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-      font-size: 12px;
-      line-height: 1.4;
-      color: var(--vscode-foreground);
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--vscode-foreground, #eef2f6);
       background: transparent;
       display: flex;
       flex-direction: column;
@@ -95,23 +96,23 @@ function renderSidebarHtml(snapshot, errorText, rootDir) {
       gap: 6px;
     }
     .section-title {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: var(--vscode-sideBarSectionHeader-foreground, var(--vscode-descriptionForeground));
+      color: var(--vscode-sideBarSectionHeader-foreground, var(--vscode-descriptionForeground, #b4bfd0));
       padding-bottom: 4px;
-      border-bottom: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.2));
+      border-bottom: 1px solid var(--vscode-panel-border, rgba(180,191,208,0.22));
     }
     .btn {
       width: 100%;
-      height: 28px;
-      padding: 0 9px;
+      height: 30px;
+      padding: 0 10px;
       border-radius: 3px;
-      border: 1px solid var(--vscode-button-border, var(--vscode-panel-border, rgba(128,128,128,0.22)));
-      background: var(--vscode-button-secondaryBackground, rgba(128,128,128,0.12));
-      color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
-      font-size: 12px;
+      border: 1px solid var(--vscode-button-border, var(--vscode-panel-border, rgba(180,191,208,0.24)));
+      background: var(--vscode-button-secondaryBackground, rgba(238,242,246,0.1));
+      color: var(--vscode-button-secondaryForeground, var(--vscode-foreground, #eef2f6));
+      font-size: 12.5px;
       font-weight: 500;
       cursor: pointer;
       display: flex;
@@ -161,14 +162,14 @@ function renderSidebarHtml(snapshot, errorText, rootDir) {
     }
     .meter-fill.ok { background: var(--vscode-testing-iconPassed, #73daca); }
     .meter-fill.warn { background: var(--vscode-editorWarning-foreground, #e0af68); }
-    .muted { color: var(--vscode-descriptionForeground); }
-    .mono { font-family: var(--vscode-editor-font-family, ui-monospace, Consolas, monospace); font-size: 11.5px; }
+    .muted { color: var(--vscode-descriptionForeground, #b4bfd0); }
+    .mono { font-family: var(--vscode-editor-font-family, ui-monospace, Consolas, monospace); font-size: 12px; }
     .status-inline { display: inline-flex; align-items: center; gap: 5px; }
-    .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-    .dot-ok { background: var(--vscode-testing-iconPassed, #73daca); }
-    .dot-warn { background: var(--vscode-editorWarning-foreground, #e0af68); }
-    .dot-err { background: var(--vscode-editorError-foreground, #f7768e); }
-    .dot-muted { background: var(--vscode-descriptionForeground); opacity: 0.5; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .dot-ok { background: var(--vscode-testing-iconPassed, #5eead4); }
+    .dot-warn { background: var(--vscode-editorWarning-foreground, #fbbf24); }
+    .dot-err { background: var(--vscode-editorError-foreground, #fb7185); }
+    .dot-muted { background: #6e7b91; }
     .err-box {
       padding: 7px 9px;
       border-radius: 3px;
@@ -293,6 +294,10 @@ function renderSidebarHtml(snapshot, errorText, rootDir) {
   <div class="section">
     <div class="section-title">Действия</div>
     <div class="actions-col">
+      <button type="button" class="btn" data-cmd="openRelease">
+        <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v9M4 6l4-4 4 4M3 13.5h10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Релиз, Деплой и Тесты
+      </button>
       <button type="button" class="btn" data-cmd="openPermissions">
         <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
         Настроить границы и права
@@ -493,6 +498,89 @@ function activate(context) {
     return import(pathToFileURL(collectorPath).href);
   }
 
+  async function handleReleaseAndQaMessage(msg) {
+    const rootDir = getWorkspaceRoot();
+    if (!rootDir) return;
+    try {
+      const deployMod = await import(pathToFileURL(path.join(CORE_SCRIPTS, "bitrix-deploy-engine.mjs")).href);
+      const runnerMod = fs.existsSync(QA_RUNNER_SCRIPT) ? await import(pathToFileURL(QA_RUNNER_SCRIPT).href) : null;
+
+      if (msg.type === "saveDeployConfig") {
+        const saved = deployMod.saveDeployConfig(rootDir, msg.config || {});
+        vscode.window.showInformationMessage(`Конфиг деплоя сохранён в .agents/deploy.json (status: ${saved.status}).`);
+      } else if (msg.type === "verifyDeploySetup") {
+        deployMod.saveDeployConfig(rootDir, msg.config || {});
+        const v = deployMod.verifyDeploySetup(rootDir);
+        if (v.ok) vscode.window.showInformationMessage(`Параметры деплоя проверены: READY (${v.transport}).`);
+        else vscode.window.showWarningMessage(`Настройка деплоя неполная: ${v.issues.join("; ")}`);
+      } else if (msg.type === "deployStage") {
+        const confirm = await vscode.window.showInformationMessage("Обновить тестовый контур (Stage) из текущего HEAD?", { modal: true }, "Выкатить Stage");
+        if (confirm !== "Выкатить Stage") return;
+        const res = deployMod.deployToStage(rootDir, { applyLocalState: true });
+        outputChannel.clear();
+        outputChannel.appendLine(`=== Stage Deploy Plan (${res.commit}) -> ${res.sshTarget} ===`);
+        outputChannel.appendLine((res.commands || []).join("\n"));
+        outputChannel.show(true);
+        vscode.window.showInformationMessage(`Stage зафиксирован на коммите ${res.commit}. Команды SSH выведены в Output.`);
+      } else if (msg.type === "deployProd") {
+        const confirm = await vscode.window.showWarningMessage("Выкатить проверенный main на БОЕВОЙ контур (Prod) с созданием тега отката?", { modal: true }, "Выкатить Prod");
+        if (confirm !== "Выкатить Prod") return;
+        const res = deployMod.deployToProd(rootDir, { applyLocalState: true });
+        outputChannel.clear();
+        outputChannel.appendLine(`=== Prod Deploy Plan (${res.commit}, backup tag: ${res.backupTag}) -> ${res.sshTarget} ===`);
+        outputChannel.appendLine((res.commands || []).join("\n"));
+        outputChannel.show(true);
+        vscode.window.showInformationMessage(`Prod зафиксирован (${res.commit}, тег ${res.backupTag}). Команды SSH выведены в Output.`);
+      } else if (msg.type === "rollbackProd") {
+        const confirm = await vscode.window.showWarningMessage(`Подготовить и зафиксировать откат Prod на тег ${msg.tag}?`, { modal: true }, "Откатить");
+        if (confirm !== "Откатить") return;
+        const res = deployMod.rollbackProd(rootDir, msg.tag, { applyLocalState: true });
+        outputChannel.clear();
+        outputChannel.appendLine(`=== Rollback Prod -> ${res.tag} (${res.targetCommit}) ===`);
+        outputChannel.appendLine((res.commands || []).join("\n"));
+        outputChannel.show(true);
+        vscode.window.showInformationMessage(`Откат на ${res.tag} зафиксирован.`);
+      } else if (msg.type === "createTaskBranch") {
+        const res = deployMod.createTaskBranch(rootDir, { taskId: msg.taskId, size: msg.size || "M", title: msg.title || "", apply: Boolean(msg.apply) });
+        vscode.window.showInformationMessage(`Ветка для ${msg.taskId}: ${res.branch} (${res.created ? "переключена" : "рекомендована"}).`);
+      } else if (msg.type === "setTaskStatus") {
+        deployMod.setTaskLifecycleStatus(rootDir, msg.taskId, msg.status);
+        vscode.window.showInformationMessage(`Статус ${msg.taskId} обновлён на ${msg.status}.`);
+      } else if (msg.type === "registerQaTask" && runnerMod) {
+        runnerMod.upsertQaTaskSpec(rootDir, msg);
+        vscode.window.showInformationMessage(`QA-паспорт ${msg.taskId} сохранён в docs/qa/registry.json.`);
+      } else if (msg.type === "runQaTests" && runnerMod) {
+        const res = runnerMod.runQaTests(rootDir, { all: Boolean(msg.all), taskIds: msg.taskIds, env: msg.env || "stage" });
+        if (res.ok) vscode.window.showInformationMessage(`Автотесты пройдены: PASS ${res.passed}/${res.totalRun}.`);
+        else vscode.window.showWarningMessage(`Автотесты завершены: PASS ${res.passed}, FAIL ${res.failed}. Проверьте триаж ошибок!`);
+      } else if (msg.type === "recordManualUat" && runnerMod) {
+        runnerMod.recordManualUat(rootDir, msg);
+        vscode.window.showInformationMessage(`Ручной UAT для ${msg.taskId}: ${msg.verdict}.`);
+      } else if (msg.type === "triageQaFailure" && runnerMod) {
+        const res = runnerMod.triageQaFailure(rootDir, msg);
+        if (res.action === "fix_prompt" && res.prompt) {
+          await vscode.env.clipboard.writeText(res.prompt);
+          vscode.window.showInformationMessage(`Промпт фикса для ${res.taskId} скопирован в буфер — вставьте в чат!`);
+        } else if (res.action === "ignore_feature") {
+          vscode.window.showInformationMessage(`Для ${res.taskId} зафиксировано решение: Игнорировать / Это фича.`);
+        } else if (res.action === "to_backlog") {
+          vscode.window.showInformationMessage(`Создана задача ${res.backlogId} в ${res.backlogPath}.`);
+        }
+      } else if (msg.type === "markCommunitySkillImplemented") {
+        const mod = await loadSkillCollector();
+        mod.markCommunitySkillImplemented(rootDir, msg.filename, msg.version || "v3.2.0");
+        vscode.window.showInformationMessage(`Предложение ${msg.filename} отмечено как внедрённое!`);
+        await refreshSnapshot();
+        if (dashboardPanel) await renderDashboardIntoPanel(dashboardPanel, "skills");
+        return;
+      }
+      await refreshSnapshot();
+      if (dashboardPanel) await renderDashboardIntoPanel(dashboardPanel, "release");
+    } catch (err) {
+      vscode.window.showErrorMessage(`Ошибка операции: ${err.message}`);
+    }
+  }
+
   async function handleLearnedSkillAction(msg) {
     const rootDir = getWorkspaceRoot();
     if (!rootDir) return;
@@ -617,6 +705,21 @@ function activate(context) {
         msg.type === "submitSkillsPr"
       ) {
         await handleLearnedSkillAction(msg);
+      } else if (
+        msg.type === "saveDeployConfig" ||
+        msg.type === "verifyDeploySetup" ||
+        msg.type === "deployStage" ||
+        msg.type === "deployProd" ||
+        msg.type === "rollbackProd" ||
+        msg.type === "createTaskBranch" ||
+        msg.type === "setTaskStatus" ||
+        msg.type === "registerQaTask" ||
+        msg.type === "runQaTests" ||
+        msg.type === "recordManualUat" ||
+        msg.type === "triageQaFailure" ||
+        msg.type === "markCommunitySkillImplemented"
+      ) {
+        await handleReleaseAndQaMessage(msg);
       } else if (msg.type === "openFile") {
         await openWorkspaceFile(msg.path);
       }
@@ -701,6 +804,7 @@ function activate(context) {
       webviewView.webview.onDidReceiveMessage(async (msg) => {
         if (!msg || !msg.type) return;
         if (msg.type === "openDashboard") await openDashboardCommand();
+        else if (msg.type === "openRelease") await openDashboardCommand("release");
         else if (msg.type === "openSprints") await openDashboardCommand("backlog");
         else if (msg.type === "openPermissions") await openDashboardCommand("ecosystem");
         else if (msg.type === "refresh") {

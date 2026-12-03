@@ -382,7 +382,27 @@ const viewModel = {
   },
   pipelineRuns: Array.isArray(snapshot.pipelineRuns) ? snapshot.pipelineRuns : [],
   pluginsLock: snapshot.pluginsLock || { exists: false, status: "missing", checkedCount: 0, driftedPlugins: [] },
-  docDrift: snapshot.docDrift || { verdict: "NO_MEMORY_DOCS", docsScanned: [], referencesChecked: 0, summary: { missingPaths: 0, missingClasses: 0, totalIssues: 0 }, issues: [] },
+  docDrift: snapshot.docDrift || { verdict: "NO_MEMORY_DOCS", docsScanned: [], referencesChecked: 0, summary: { missingPaths: 0, missingClasses: 0, missingQaLinks: 0, totalIssues: 0 }, issues: [] },
+  communitySkills: snapshot.communitySkills || { dir: "docs/community-learned-skills", exists: false, count: 0, pendingCount: 0, implementedCount: 0, skills: [] },
+  releaseCenter: snapshot.releaseCenter || {
+    deploy: { status: "unconfigured", transport: "git_remote_ssh", stage: {}, prod: {}, lastStageCommit: "", lastProdCommit: "", releaseTags: [] },
+    stageGate: { allowed: false, reasons: ["Нет данных релиза"], branch: "", dirty: false, headCommit: "", lastStageCommit: "", lastProdCommit: "", releaseTasksCount: 0, verifiedTasksCount: 0 },
+    releaseTasks: [],
+    releaseCommits: [],
+    changedFiles: [],
+    deployMarkers: {},
+    recommendedTests: [],
+    qaCatalog: [],
+  },
+  impactRadar: snapshot.impactRadar || {
+    riskLevel: "LOW",
+    touchedFiles: [],
+    transitiveDependents: [],
+    untouchedCoChanges: [],
+    matchedInvariants: [],
+    recommendedTests: [],
+    deployMarkers: {},
+  },
   backlog: {
     doneCount: snapshot.backlog?.doneCount ?? 0,
     openCount: snapshot.backlog?.openCount ?? 0,
@@ -505,25 +525,25 @@ const isWebview = mode === "webview";
 
 const webviewCss = `
   :root {
-    --background: var(--vscode-editor-background, #1a1b26);
-    --card: var(--vscode-sideBar-background, var(--vscode-editorWidget-background, #16161e));
-    --surface-hover: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.1));
-    --border: var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.22)));
-    --foreground: var(--vscode-foreground, var(--vscode-editor-foreground, #c0caf5));
-    --muted-foreground: var(--vscode-descriptionForeground, #787c99);
-    --primary: var(--vscode-button-background, #3d59a1);
-    --primary-hover: var(--vscode-button-hoverBackground, #4b6bc0);
+    --background: var(--vscode-editor-background, #161b22);
+    --card: var(--vscode-sideBar-background, var(--vscode-editorWidget-background, #1c222b));
+    --surface-hover: var(--vscode-list-hoverBackground, rgba(238, 242, 246, 0.08));
+    --border: var(--vscode-panel-border, var(--vscode-widget-border, rgba(180, 191, 208, 0.22)));
+    --foreground: var(--vscode-foreground, var(--vscode-editor-foreground, #eef2f6));
+    --muted-foreground: var(--vscode-descriptionForeground, #b4bfd0);
+    --primary: var(--vscode-button-background, #3b82f6);
+    --primary-hover: var(--vscode-button-hoverBackground, #2563eb);
     --primary-foreground: var(--vscode-button-foreground, #ffffff);
-    --secondary-bg: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.14));
-    --secondary-hover: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, 0.22));
+    --secondary-bg: var(--vscode-button-secondaryBackground, rgba(238, 242, 246, 0.1));
+    --secondary-hover: var(--vscode-button-secondaryHoverBackground, rgba(238, 242, 246, 0.16));
     --secondary-fg: var(--vscode-button-secondaryForeground, var(--foreground));
     --input-bg: var(--vscode-input-background, var(--background));
     --input-border: var(--vscode-input-border, var(--border));
     --focus-border: var(--vscode-focusBorder, var(--primary));
     --link: var(--vscode-textLink-foreground, #7aa2f7);
-    --success: var(--vscode-testing-iconPassed, #73daca);
-    --warning: var(--vscode-editorWarning-foreground, #e0af68);
-    --error: var(--vscode-editorError-foreground, #f7768e);
+    --success: var(--vscode-testing-iconPassed, #5eead4);
+    --warning: var(--vscode-editorWarning-foreground, #fbbf24);
+    --error: var(--vscode-editorError-foreground, #fb7185);
   }
   * { box-sizing: border-box; }
   body {
@@ -532,33 +552,61 @@ const webviewCss = `
     background: var(--background);
     color: var(--foreground);
     font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-    font-size: 12.5px;
-    line-height: 1.45;
+    font-size: 13.5px;
+    line-height: 1.5;
   }
 `;
 
 const sharedUiCss = `
   :root {
-    --surface-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
-    --secondary-bg: color-mix(in srgb, var(--foreground) 6%, transparent);
-    --secondary-hover: color-mix(in srgb, var(--foreground) 11%, transparent);
+    --surface-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
+    --secondary-bg: color-mix(in srgb, var(--foreground) 7%, transparent);
+    --secondary-hover: color-mix(in srgb, var(--foreground) 13%, transparent);
     --secondary-fg: var(--foreground);
     --input-bg: var(--background);
     --input-border: var(--border);
     --focus-border: var(--primary);
   }
-  .container { max-width: 1200px; margin: 0 auto; padding: 14px 18px 24px; display: flex; flex-direction: column; gap: 12px; }
-  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; }
-  .subcard { background: var(--background); border: 1px solid var(--border); border-radius: 4px; padding: 9px 11px; }
+  body { font-size: 13.5px; line-height: 1.5; color: var(--foreground); }
+  .container { max-width: 1240px; margin: 0 auto; padding: 14px 18px 26px; display: flex; flex-direction: column; gap: 12px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 13px 15px; }
+  .subcard { background: var(--background); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .col { display: flex; flex-direction: column; gap: 8px; }
-  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
-  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 9px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
 
-  /* IDE Buttons: crisp 3px radius, restrained neutral chrome + single primary accent */
+  /* IDE Buttons: crisp 3px radius, comfortable readable font */
   .btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: var(--secondary-bg);
+    color: var(--secondary-fg);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+  .btn:hover:not(:disabled) { background: var(--secondary-hover); border-color: var(--muted-foreground); }
+  .btn:disabled { cursor: not-allowed; opacity: 0.55; }
+  .btn:focus-visible { outline: 1px solid var(--focus-border); outline-offset: 1px; }
+  .btn-primary {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+  }
+  .btn-primary:hover:not(:disabled) { opacity: 0.92; border-color: var(--primary); }
+
+  /* Filter chips */
+  .filter-btn {
     appearance: none;
     display: inline-flex;
     align-items: center;
@@ -567,35 +615,9 @@ const sharedUiCss = `
     padding: 0 10px;
     border-radius: 3px;
     border: 1px solid var(--border);
-    background: var(--secondary-bg);
-    color: var(--secondary-fg);
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background-color 0.12s, border-color 0.12s;
-  }
-  .btn:hover { background: var(--secondary-hover); border-color: var(--muted-foreground); }
-  .btn:focus-visible { outline: 1px solid var(--focus-border); outline-offset: 1px; }
-  .btn-primary {
-    background: var(--primary);
-    color: var(--primary-foreground);
-    border-color: var(--primary);
-  }
-  .btn-primary:hover { opacity: 0.92; border-color: var(--primary); }
-
-  /* Filter chips: crisp 3px segmented buttons */
-  .filter-btn {
-    appearance: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 3px;
-    border: 1px solid var(--border);
     background: transparent;
     color: var(--muted-foreground);
-    font-size: 11.5px;
+    font-size: 12.5px;
     font-weight: 500;
     cursor: pointer;
     transition: background-color 0.12s, color 0.12s, border-color 0.12s;
@@ -613,7 +635,7 @@ const sharedUiCss = `
     flex-wrap: wrap;
     gap: 2px;
     border-top: 1px solid var(--border);
-    margin: 10px -14px -12px;
+    margin: 10px -15px -13px;
     padding: 0 10px;
   }
   .tab-btn {
@@ -621,14 +643,14 @@ const sharedUiCss = `
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 34px;
-    padding: 0 11px;
+    height: 36px;
+    padding: 0 12px;
     border: none;
     border-bottom: 2px solid transparent;
     border-radius: 0;
     background: transparent;
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 500;
     cursor: pointer;
     transition: color 0.12s, border-color 0.12s, background-color 0.12s;
@@ -641,13 +663,13 @@ const sharedUiCss = `
   }
 
   .input, .select {
-    height: 26px;
+    height: 28px;
     background: var(--input-bg);
     color: var(--foreground);
     border: 1px solid var(--input-border);
     border-radius: 3px;
-    padding: 0 8px;
-    font-size: 12px;
+    padding: 0 9px;
+    font-size: 13px;
   }
   .input:focus, .select:focus { outline: 1px solid var(--focus-border); outline-offset: -1px; }
 
@@ -656,10 +678,10 @@ const sharedUiCss = `
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
-    line-height: 1;
-    padding: 3px 6px;
+    line-height: 1.1;
+    padding: 3px 7px;
     border-radius: 3px;
     border: 1px solid var(--border);
     background: transparent;
@@ -669,19 +691,19 @@ const sharedUiCss = `
   .tag-error { color: var(--error); border-color: color-mix(in srgb, var(--error) 45%, var(--border)); }
   .tag-warning { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); }
   .tag-success { color: var(--success); border-color: color-mix(in srgb, var(--success) 45%, var(--border)); }
-  .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
   .dot-ok { background: var(--success); }
   .dot-warn { background: var(--warning); }
   .dot-err { background: var(--error); }
-  .dot-muted { background: var(--muted-foreground); opacity: 0.6; }
+  .dot-muted { background: #6e7b91; }
 
   .ico { width: 14px; height: 14px; flex-shrink: 0; display: inline-block; vertical-align: -2px; }
   .muted { color: var(--muted-foreground); }
   .mono { font-family: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Consolas, monospace); }
-  .title-lg { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
-  .title-md { font-size: 12px; font-weight: 600; margin: 0; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); display: inline-flex; align-items: center; gap: 6px; }
-  .kpi-val { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
-  .text-xs { font-size: 11.5px; }
+  .title-lg { font-size: 16px; font-weight: 600; margin: 0; letter-spacing: -0.01em; color: var(--foreground); }
+  .title-md { font-size: 12.5px; font-weight: 600; margin: 0; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); display: inline-flex; align-items: center; gap: 6px; }
+  .kpi-val { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; color: var(--foreground); }
+  .text-xs { font-size: 12.5px; line-height: 1.45; }
   .text-success { color: var(--success); }
   .text-warning { color: var(--warning); }
   .text-error { color: var(--error); }
@@ -689,9 +711,9 @@ const sharedUiCss = `
   .hidden { display: none !important; }
   .divider { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 6px; }
 
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-  th { color: var(--muted-foreground); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--muted-foreground); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
   tbody tr:hover { background: var(--surface-hover); }
 
   pre {
@@ -702,17 +724,17 @@ const sharedUiCss = `
     border-radius: 3px;
     white-space: pre-wrap;
     word-break: break-word;
-    font-size: 11.5px;
-    line-height: 1.45;
+    font-size: 12.5px;
+    line-height: 1.48;
     overflow-x: auto;
   }
   details { background: var(--card); border: 1px solid var(--border); border-radius: 3px; }
   details > summary {
     list-style: none;
-    padding: 6px 10px;
+    padding: 7px 10px;
     cursor: pointer;
     font-weight: 500;
-    font-size: 11.5px;
+    font-size: 12.5px;
     color: var(--muted-foreground);
     display: flex;
     justify-content: space-between;
@@ -882,6 +904,8 @@ const clientScript = `
     backlogSize: "all",
     backlogSort: "quadrant",
     cmsFilter: "all",
+    releaseView: "tasks",
+    qaSearch: "",
   };
 
   function quadrantRank(q) {
@@ -946,7 +970,14 @@ const clientScript = `
     if (tabBacklogBtn) tabBacklogBtn.textContent = "Бэклог (" + DATA.backlog.openCount + ")";
     const tabSkillsBtn = document.querySelector('[data-tab="skills"]');
     if (tabSkillsBtn && DATA.learnedSkills) {
-      tabSkillsBtn.textContent = "Навыки и PR (" + (DATA.learnedSkills.count || 0) + ")";
+      const commPend = DATA.communitySkills ? (DATA.communitySkills.pendingCount || 0) : 0;
+      tabSkillsBtn.textContent = "Навыки и PR (" + (DATA.learnedSkills.count || 0) + (commPend > 0 ? " + " + commPend + " PR" : "") + ")";
+    }
+    const tabReleaseBtn = document.querySelector('[data-tab="release"]');
+    if (tabReleaseBtn && DATA.releaseCenter) {
+      const rc = DATA.releaseCenter;
+      const cnt = rc.releaseTasks ? rc.releaseTasks.length : 0;
+      tabReleaseBtn.textContent = "Релиз, Деплой и Тесты" + (cnt > 0 ? " (" + cnt + ")" : "");
     }
   }
 
@@ -2149,6 +2180,345 @@ const clientScript = `
     }
   }
 
+  const LIFECYCLE_LABELS = {
+    backlog: "Бэклог",
+    planned: "Запланировано",
+    implemented_local: "Реализовано локально",
+    deployed_stage: "Отправлено на тест",
+    verified_stage: "Пройден тест на Stage",
+    deployed_prod: "Отправлен на прод",
+    verified_prod: "Пройден тест на Бое",
+  };
+  const LIFECYCLE_ORDER = ["backlog", "planned", "implemented_local", "deployed_stage", "verified_stage", "deployed_prod", "verified_prod"];
+
+  function statusPctAndDot(status) {
+    const idx = LIFECYCLE_ORDER.indexOf(status || "planned");
+    const pct = idx === -1 ? 15 : Math.round(((idx + 1) / LIFECYCLE_ORDER.length) * 100);
+    const dot =
+      status === "verified_prod" || status === "deployed_prod" || status === "verified_stage"
+        ? "dot-ok"
+        : status === "deployed_stage" || status === "implemented_local"
+        ? "dot-warn"
+        : "dot-muted";
+    return { pct: pct, dot: dot, label: LIFECYCLE_LABELS[status] || status || "Запланировано" };
+  }
+
+  function renderReleaseAndDeploy() {
+    const rc = DATA.releaseCenter;
+    if (!rc) return;
+    const cfg = rc.deploy || {};
+    const gate = rc.stageGate || { allowed: false, reasons: [] };
+
+    // 1. Contours strip
+    const contoursBox = document.getElementById("deployContoursStrip");
+    if (contoursBox) {
+      const localOk = !gate.dirty && (gate.branch === "main" || !gate.branch);
+      const stageOk = Boolean(gate.lastStageCommit && gate.lastStageCommit === gate.headCommit);
+      const prodOk = Boolean(gate.lastProdCommit && gate.lastProdCommit === gate.headCommit && gate.allowed);
+      contoursBox.innerHTML =
+        '<div class="subcard col" style="gap:4px;">' +
+        '<div class="row-between"><strong class="text-xs"><span class="dot ' + (localOk ? "dot-ok" : "dot-warn") + '" style="margin-right:6px;"></span>Локально</strong><span class="tag mono">' + esc(gate.branch || "—") + "</span></div>" +
+        '<div class="text-xs muted mono">HEAD: ' + esc(gate.headCommit || "—") + (gate.dirty ? " · есть несохран. правки" : " · чисто") + "</div>" +
+        '<div class="progress-track"><div class="progress-fill" style="width:' + (localOk ? 100 : 60) + '%;background:' + (localOk ? "var(--success)" : "var(--warning)") + ';"></div></div>' +
+        "</div>" +
+        '<div class="subcard col" style="gap:4px;">' +
+        '<div class="row-between"><strong class="text-xs"><span class="dot ' + (stageOk ? "dot-ok" : cfg.lastStageCommit ? "dot-warn" : "dot-muted") + '" style="margin-right:6px;"></span>Тест (Stage)</strong><span class="tag mono">' + esc(cfg.lastStageCommit || "не выкачен") + "</span></div>" +
+        '<div class="text-xs muted mono">' + esc((cfg.stage && cfg.stage.url) || "URL не настроен") + "</div>" +
+        '<div class="progress-track"><div class="progress-fill" style="width:' + (stageOk ? 100 : cfg.lastStageCommit ? 65 : 10) + '%;background:' + (stageOk ? "var(--success)" : "var(--warning)") + ';"></div></div>' +
+        "</div>" +
+        '<div class="subcard col" style="gap:4px;">' +
+        '<div class="row-between"><strong class="text-xs"><span class="dot ' + (prodOk ? "dot-ok" : cfg.lastProdCommit ? "dot-warn" : "dot-muted") + '" style="margin-right:6px;"></span>Бой (Prod)</strong><span class="tag mono">' + esc(cfg.lastProdCommit || "не выкачен") + "</span></div>" +
+        '<div class="text-xs muted mono">' + esc((cfg.prod && cfg.prod.url) || "URL не настроен") + "</div>" +
+        '<div class="progress-track"><div class="progress-fill" style="width:' + (prodOk ? 100 : cfg.lastProdCommit ? 70 : 10) + '%;background:' + (prodOk ? "var(--success)" : "var(--primary)") + ';"></div></div>' +
+        "</div>";
+    }
+
+    // 2. Controls & Hard Stage Gate
+    const deployStatusTag = document.getElementById("deploySetupStatusBadge");
+    if (deployStatusTag) {
+      const ready = cfg.status === "ready";
+      deployStatusTag.className = "tag mono " + (ready ? "tag-success" : "tag-warning");
+      deployStatusTag.innerHTML = '<span class="dot ' + (ready ? "dot-ok" : "dot-warn") + '"></span>' + (ready ? "Деплой настроен (" + esc(cfg.transport) + ")" : "Требуется Мастер настройки");
+    }
+    const stageBtn = document.getElementById("deployStageBtn");
+    const prodBtn = document.getElementById("deployProdBtn");
+    if (stageBtn) stageBtn.disabled = cfg.status !== "ready";
+    if (prodBtn) prodBtn.disabled = cfg.status !== "ready" || !gate.allowed;
+
+    const gateBox = document.getElementById("stageGateBox");
+    if (gateBox) {
+      if (gate.allowed) {
+        gateBox.innerHTML =
+          '<div class="row text-xs"><span class="dot dot-ok"></span><strong>Stage Gate: PASS</strong><span class="muted">— ветка main чиста, HEAD выкачен и проверен на тесте. Выкатка на Прод разрешена.</span></div>';
+      } else {
+        gateBox.innerHTML =
+          '<div class="col" style="gap:4px;">' +
+          '<div class="row text-xs"><span class="dot dot-err"></span><strong>⚠️ Stage Gate: выкатка на Прод заблокирована</strong></div>' +
+          (gate.reasons || []).map(function (r) { return '<div class="text-xs muted">• ' + esc(r) + "</div>"; }).join("") +
+          "</div>";
+      }
+    }
+
+    // Populate deploy wizard inputs once
+    const setVal = function (id, val) {
+      const el = document.getElementById(id);
+      if (el && !el.dataset.init) { el.value = val || ""; el.dataset.init = "1"; }
+    };
+    setVal("dwTransport", cfg.transport || "git_remote_ssh");
+    setVal("dwRemoteUrl", cfg.remoteUrl || "");
+    setVal("dwOwner", cfg.webServerOwner || "bitrix:bitrix");
+    setVal("dwStageHost", cfg.stage && cfg.stage.host);
+    setVal("dwStagePort", String((cfg.stage && cfg.stage.port) || 22));
+    setVal("dwStageUser", (cfg.stage && cfg.stage.user) || "bitrix");
+    setVal("dwStagePath", (cfg.stage && cfg.stage.path) || "/home/bitrix/ext_www/stage.example.com");
+    setVal("dwStageUrl", (cfg.stage && cfg.stage.url) || "https://stage.example.com");
+    setVal("dwProdHost", cfg.prod && cfg.prod.host);
+    setVal("dwProdPort", String((cfg.prod && cfg.prod.port) || 22));
+    setVal("dwProdUser", (cfg.prod && cfg.prod.user) || "bitrix");
+    setVal("dwProdPath", (cfg.prod && cfg.prod.path) || "/home/bitrix/www");
+    setVal("dwProdUrl", (cfg.prod && cfg.prod.url) || "https://example.com");
+    setVal("dwMultisite", Array.isArray(cfg.prod && cfg.prod.multisiteRoots) ? cfg.prod.multisiteRoots.join(", ") : "");
+
+    // Rollback selector
+    const rbSel = document.getElementById("rollbackTagSelect");
+    const rbWrap = document.getElementById("rollbackControls");
+    if (rbSel && rbWrap) {
+      const tags = Array.isArray(cfg.releaseTags) ? cfg.releaseTags.slice().reverse() : [];
+      if (tags.length === 0) {
+        rbWrap.classList.add("hidden");
+      } else {
+        rbWrap.classList.remove("hidden");
+        rbSel.innerHTML = tags.map(function (tg) { return '<option value="' + esc(tg) + '">' + esc(tg) + "</option>"; }).join("");
+      }
+    }
+
+    // 3. Impact Radar card on Tab 1 / Release Tab
+    const irBox = document.getElementById("impactRadarBox");
+    if (irBox && DATA.impactRadar) {
+      const ir = DATA.impactRadar;
+      const riskDot = ir.riskLevel === "HIGH" ? "dot-err" : ir.riskLevel === "MEDIUM" ? "dot-warn" : "dot-ok";
+      irBox.innerHTML =
+        '<div class="row-between">' +
+        '<span class="tag tag-strong mono"><span class="dot ' + riskDot + '"></span>Риск правок: ' + esc(ir.riskLevel) + "</span>" +
+        '<span class="text-xs muted mono">Затронуто: ' + esc((ir.touchedFiles || []).length) + " · Смежных: " + esc((ir.transitiveDependents || []).length) + " · Инвариантов: " + esc((ir.matchedInvariants || []).length) + "</span>" +
+        "</div>" +
+        (ir.matchedInvariants && ir.matchedInvariants.length > 0
+          ? '<div class="row">' + ir.matchedInvariants.map(function (inv) { return '<span class="tag mono" title="' + esc(inv.snippet || inv.title) + '">🔗 ' + esc(inv.id) + "</span>"; }).join("") + "</div>"
+          : '<div class="text-xs muted">Связанных ADR/инвариантов для текущих правок не задето.</div>') +
+        (ir.untouchedCoChanges && ir.untouchedCoChanges.length > 0
+          ? '<div class="text-xs muted">Незатронутые связки (Co-Changes): ' + ir.untouchedCoChanges.map(function (c) { return esc(c.file) + " (" + esc(c.couplingPct) + "%)"; }).join(", ") + "</div>"
+          : "");
+    }
+
+    // 4. Dual-layer release queue (По задачам / Коммиты и файлы)
+    document.querySelectorAll("[data-release-view]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.releaseView === state.releaseView ? "true" : "false");
+    });
+    const relQueueBox = document.getElementById("releaseQueueBody");
+    if (relQueueBox) {
+      if (state.releaseView === "tasks") {
+        const rTasks = Array.isArray(rc.releaseTasks) ? rc.releaseTasks : [];
+        if (rTasks.length === 0) {
+          relQueueBox.innerHTML = '<div class="subcard text-xs muted">Между последним Продом и текущим HEAD открытых задач в реестре QA не найдено. Зарегистрируйте паспорт задачи ниже или переключитесь на «Коммиты и файлы».</div>';
+        } else {
+          relQueueBox.innerHTML = rTasks
+            .map(function (t) {
+              const stInfo = statusPctAndDot(t.status);
+              const recBranch = (t.recommendedBranch && t.recommendedBranch.branch) || "main";
+              const testVerdict = (t.lastAutotest && t.lastAutotest.verdict) || (t.lastManualUat && "UAT " + t.lastManualUat.verdict) || "Не проверялось";
+              const testDot = /PASS|IGNORED/.test(testVerdict) ? "dot-ok" : /FAIL/.test(testVerdict) ? "dot-err" : "dot-muted";
+              const statusOpts = LIFECYCLE_ORDER.map(function (sKey) {
+                return '<option value="' + esc(sKey) + '"' + (t.status === sKey ? " selected" : "") + ">" + esc(LIFECYCLE_LABELS[sKey]) + "</option>";
+              }).join("");
+              return (
+                '<div class="subcard col" style="gap:7px;">' +
+                '<div class="row-between">' +
+                '<div class="row">' +
+                '<span class="dot ' + stInfo.dot + '"></span>' +
+                '<strong class="mono">' + esc(t.id) + "</strong>" +
+                '<span>' + esc(t.title) + "</span>" +
+                "</div>" +
+                '<div class="row">' +
+                '<span class="tag mono"><span class="dot ' + testDot + '"></span>' + esc(testVerdict) + "</span>" +
+                '<select class="select qa-task-status-sel" data-qa-task="' + esc(t.id) + '">' + statusOpts + "</select>" +
+                "</div>" +
+                "</div>" +
+                '<div class="progress-track"><div class="progress-fill" style="width:' + stInfo.pct + '%;background:var(--primary);"></div></div>' +
+                '<div class="row-between text-xs muted">' +
+                '<span class="mono">Ветка: ' + esc(t.branch || recBranch) + (t.files && t.files.length ? " · Файлы: " + esc(t.files.slice(0, 3).join(", ")) : "") + "</span>" +
+                '<div class="row">' +
+                (recBranch !== "main" ? '<button type="button" class="btn" data-create-branch="' + esc(t.id) + '" data-branch-title="' + esc(t.title) + '">Создать ветку</button>' : "") +
+                '<button type="button" class="btn" data-run-qa-one="' + esc(t.id) + '">Запустить тест</button>' +
+                '<button type="button" class="btn" data-uat-pass="' + esc(t.id) + '">UAT: PASS</button>' +
+                "</div>" +
+                "</div>" +
+                "</div>"
+              );
+            })
+            .join("");
+        }
+      } else {
+        const cmts = Array.isArray(rc.releaseCommits) ? rc.releaseCommits : [];
+        const files = Array.isArray(rc.changedFiles) ? rc.changedFiles : [];
+        const mk = rc.deployMarkers || {};
+        const markerTags = [];
+        if (mk.resetOpcache) markerTags.push('<span class="tag tag-warning"><span class="dot dot-warn"></span>Сброс OPcache</span>');
+        if (mk.clearTemplateCache) markerTags.push('<span class="tag tag-warning"><span class="dot dot-warn"></span>Сброс кэша шаблонов</span>');
+        if (mk.clearCompositeCache) markerTags.push('<span class="tag tag-warning"><span class="dot dot-warn"></span>Сброс Автокомпозита</span>');
+        if (mk.multisiteSharedLocal) markerTags.push('<span class="tag"><span class="dot dot-ok"></span>Мультисайт /local/</span>');
+        relQueueBox.innerHTML =
+          '<div class="row">' + (markerTags.length ? markerTags.join("") : '<span class="text-xs muted">Специальных маркеров кэша не требуется.</span>') + "</div>" +
+          '<div class="grid-2">' +
+          '<div class="subcard col" style="gap:5px;">' +
+          '<div class="text-xs muted" style="font-weight:600;">Коммиты очереди релиза (' + cmts.length + ")</div>" +
+          (cmts.length === 0
+            ? '<div class="text-xs muted">Новых коммитов нет.</div>'
+            : cmts.slice(0, 12).map(function (c) {
+                return '<div class="text-xs"><span class="mono text-link">' + esc(c.hash) + '</span> <span class="mono muted">' + esc(c.date) + "</span> — " + esc(c.message) + "</div>";
+              }).join("")) +
+          "</div>" +
+          '<div class="subcard col" style="gap:5px;">' +
+          '<div class="text-xs muted" style="font-weight:600;">Изменённые файлы (' + files.length + ")</div>" +
+          (files.length === 0
+            ? '<div class="text-xs muted">Изменённых файлов нет.</div>'
+            : files.slice(0, 20).map(function (f) {
+                return '<div class="row-between text-xs mono"><span>' + esc(f.file) + '</span><span class="muted">+' + esc(f.additions) + " / -" + esc(f.deletions) + "</span></div>";
+              }).join("")) +
+          "</div>" +
+          "</div>";
+      }
+    }
+
+    // 5. Recommended post-Stage batch tests
+    const batchBox = document.getElementById("postStageBatchBox");
+    if (batchBox) {
+      const rec = Array.isArray(rc.recommendedTests) && rc.recommendedTests.length > 0 ? rc.recommendedTests : (rc.qaCatalog || []).filter(function (t) { return t.autotest && t.autotest.command; });
+      if (rec.length === 0) {
+        batchBox.innerHTML = '<div class="text-xs muted">Автотесты для текущего релиза ещё не зарегистрированы. Добавьте паспорт задачи ниже.</div>';
+      } else {
+        batchBox.innerHTML = rec
+          .map(function (t) {
+            const id = t.taskId || t.id;
+            return (
+              '<label class="subcard row-between" style="cursor:pointer;">' +
+              '<span class="row text-xs"><input type="checkbox" class="batch-qa-cb" value="' + esc(id) + '" checked /><strong class="mono">' + esc(id) + "</strong><span>" + esc(t.title) + "</span>" +
+              (t.reason ? '<span class="tag mono">' + esc(t.reason) + "</span>" : "") + "</span>" +
+              '<button type="button" class="btn" data-run-qa-one="' + esc(id) + '">Запустить 1</button>' +
+              "</label>"
+            );
+          })
+          .join("");
+      }
+    }
+
+    // 6. Perpetual QA Regression Catalog + History + 3-Way Error Triage
+    const catBox = document.getElementById("qaCatalogList");
+    if (catBox) {
+      const q = (state.qaSearch || "").trim().toLowerCase();
+      const catalog = (Array.isArray(rc.qaCatalog) ? rc.qaCatalog : []).filter(function (t) {
+        return !q || String(t.id).toLowerCase().includes(q) || String(t.title).toLowerCase().includes(q) || (t.files || []).join(" ").toLowerCase().includes(q);
+      });
+      if (catalog.length === 0) {
+        catBox.innerHTML = '<div class="subcard text-xs muted">В вечном каталоге (docs/qa/registry.json) пока нет записей. Зарегистрируйте первую задачу формой выше.</div>';
+      } else {
+        catBox.innerHTML = catalog
+          .map(function (t) {
+            const stInfo = statusPctAndDot(t.status);
+            const lr = t.lastRun;
+            const verdict = (t.triage && t.triage.decision === "ignored_feature")
+              ? "Игнорировано (фича)"
+              : lr ? lr.verdict : "Не запускался";
+            const vDot = /PASS|Игнорировано/.test(verdict) ? "dot-ok" : /FAIL/.test(verdict) ? "dot-err" : "dot-muted";
+            const isFailed = lr && lr.verdict === "FAIL" && !(t.triage && t.triage.decision === "ignored_feature");
+            const failErr = (lr && lr.error) || (t.triage && t.triage.error) || "";
+
+            const triageHtml = isFailed
+              ? '<div class="subcard col" style="border-color:var(--error);gap:6px;">' +
+                '<div class="text-xs text-error" style="font-weight:600;">Ошибка последнего прогона:</div>' +
+                '<pre class="mono">' + esc(failErr || "Команда завершилась с ненулевым кодом.") + "</pre>" +
+                '<div class="row">' +
+                '<input type="text" class="input triage-note-input" data-triage-input="' + esc(t.id) + '" style="flex:1;min-width:220px;" placeholder="Комментарий (обязателен для «Игнорировать / Это фича»)..." />' +
+                '<button type="button" class="btn btn-primary" data-triage-btn="' + esc(t.id) + '" data-triage-act="fix_prompt">Отправить промпт на фикс</button>' +
+                '<button type="button" class="btn" data-triage-btn="' + esc(t.id) + '" data-triage-act="ignore_feature">Игнорировать / Это фича</button>' +
+                '<button type="button" class="btn" data-triage-btn="' + esc(t.id) + '" data-triage-act="to_backlog">Поставить задачу в Бэклог</button>' +
+                "</div>" +
+                "</div>"
+              : "";
+
+            const histHtml =
+              Array.isArray(t.history) && t.history.length > 0
+                ? "<details><summary><span>История прогонов (" + t.historyCount + ')</span><span class="text-link lbl-open">Показать</span><span class="text-link lbl-close">Скрыть</span></summary><div class="details-body">' +
+                  t.history.map(function (h) {
+                    const hDot = /PASS|IGNORED/.test(String(h.verdict)) ? "dot-ok" : /FAIL/.test(String(h.verdict)) ? "dot-err" : "dot-muted";
+                    return '<div class="row-between text-xs mono"><span><span class="dot ' + hDot + '" style="margin-right:5px;"></span>' + esc(h.ts.slice(0, 16).replace("T", " ")) + " · " + esc(h.kind) + " (" + esc(h.env || "stage") + ")</span><span>" + esc(h.verdict) + (h.note ? " — " + esc(h.note) : "") + "</span></div>";
+                  }).join("") +
+                  "</div></details>"
+                : "";
+
+            return (
+              '<article class="subcard col" style="gap:7px;">' +
+              '<div class="row-between">' +
+              '<div class="row"><span class="dot ' + stInfo.dot + '"></span><strong class="mono">' + esc(t.id) + '</strong><span>' + esc(t.title) + "</span></div>" +
+              '<div class="row">' +
+              '<span class="tag mono"><span class="dot ' + vDot + '"></span>' + esc(verdict) + "</span>" +
+              '<span class="tag">' + esc(stInfo.label) + "</span>" +
+              "</div>" +
+              "</div>" +
+              '<div class="row-between text-xs muted">' +
+              '<span class="mono">' + (t.autotest && t.autotest.command ? "Команда: " + esc(t.autotest.command) : "Только ручной UAT") + "</span>" +
+              '<div class="row">' +
+              (t.autotest && t.autotest.command ? '<button type="button" class="btn" data-run-qa-one="' + esc(t.id) + '">Запустить автотест</button>' : "") +
+              '<button type="button" class="btn" data-uat-pass="' + esc(t.id) + '">Ручной UAT: PASS</button>' +
+              "</div>" +
+              "</div>" +
+              triageHtml +
+              histHtml +
+              "</article>"
+            );
+          })
+          .join("");
+      }
+    }
+  }
+
+  function renderCommunitySkills() {
+    const csBox = document.getElementById("communitySkillsList");
+    const csBadge = document.getElementById("communitySkillsBadge");
+    if (!csBox) return;
+    const cs = DATA.communitySkills || { count: 0, pendingCount: 0, implementedCount: 0, skills: [] };
+    if (csBadge) {
+      csBadge.textContent = cs.count > 0 ? "принято: " + cs.count + " · ждут внедрения: " + cs.pendingCount : "пусто";
+    }
+    if (!cs.skills || cs.skills.length === 0) {
+      csBox.innerHTML = '<div class="subcard text-xs muted">В папке docs/community-learned-skills/ пока нет принятых предложений.</div>';
+      return;
+    }
+    csBox.innerHTML = cs.skills
+      .map(function (s, idx) {
+        const key = "comm:" + idx;
+        promptRegistry.set(key, { text: s.implementationPrompt, label: "Промпт внедрения «" + s.id + "» скопирован" });
+        const stDot = s.implemented ? "dot-ok" : "dot-warn";
+        const stText = s.implemented ? "Внедрено" + (s.implementedVersion ? " (" + s.implementedVersion + ")" : "") : "Ожидает внедрения";
+        return (
+          '<div class="subcard col" style="gap:6px;">' +
+          '<div class="row-between">' +
+          '<div class="row"><span class="dot ' + stDot + '"></span><strong>' + esc(s.title) + '</strong><span class="tag mono">' + esc(s.targetPlugin) + "</span></div>" +
+          '<div class="row"><span class="tag">' + esc(stText) + '</span><span class="tag ' + (s.blocked ? "tag-error" : "tag-success") + ' mono">Sanitizer: ' + esc(s.verdict) + "</span></div>" +
+          "</div>" +
+          '<div class="text-xs muted">' + esc(s.summary) + "</div>" +
+          '<div class="row-between">' +
+          '<span class="text-xs mono muted">' + esc(s.relPath) + "</span>" +
+          '<div class="row">' +
+          '<button type="button" class="btn btn-primary copy-trigger" data-copy-key="' + esc(key) + '">Скопировать промпт внедрения</button>' +
+          (!s.implemented ? '<button type="button" class="btn" data-comm-implemented="' + esc(s.filename) + '">Отметить внедрённым</button>' : "") +
+          "</div>" +
+          "</div>" +
+          "</div>"
+        );
+      })
+      .join("");
+  }
+
   function renderLearnedSkills() {
     const ls = DATA.learnedSkills || { count: 0, readyCount: 0, blockedCount: 0, excludedCount: 0, skills: [], upstreamRepo: "cash235/antigravity-bitrix-ecosystem" };
     const overview = document.getElementById("skillsOverviewBar");
@@ -2539,6 +2909,159 @@ const clientScript = `
       return;
     }
 
+    const relViewBtn = ev.target.closest("[data-release-view]");
+    if (relViewBtn && relViewBtn.dataset.releaseView) {
+      state.releaseView = relViewBtn.dataset.releaseView;
+      renderReleaseAndDeploy();
+      return;
+    }
+
+    if (ev.target.closest("#openDeployWizardBtn")) {
+      const det = document.getElementById("deployWizardDetails");
+      if (det) det.open = !det.open;
+      return;
+    }
+
+    if (ev.target.closest("#saveDeployWizardBtn") || ev.target.closest("#verifyDeployWizardBtn")) {
+      const isVerify = Boolean(ev.target.closest("#verifyDeployWizardBtn"));
+      const multisiteRaw = ((document.getElementById("dwMultisite") || {}).value || "");
+      const cfgPayload = {
+        transport: (document.getElementById("dwTransport") || {}).value || "git_remote_ssh",
+        remoteUrl: ((document.getElementById("dwRemoteUrl") || {}).value || "").trim(),
+        webServerOwner: ((document.getElementById("dwOwner") || {}).value || "bitrix:bitrix").trim(),
+        stage: {
+          host: ((document.getElementById("dwStageHost") || {}).value || "").trim(),
+          port: Number(((document.getElementById("dwStagePort") || {}).value || 22)),
+          user: ((document.getElementById("dwStageUser") || {}).value || "bitrix").trim(),
+          path: ((document.getElementById("dwStagePath") || {}).value || "").trim(),
+          url: ((document.getElementById("dwStageUrl") || {}).value || "").trim(),
+        },
+        prod: {
+          host: ((document.getElementById("dwProdHost") || {}).value || "").trim(),
+          port: Number(((document.getElementById("dwProdPort") || {}).value || 22)),
+          user: ((document.getElementById("dwProdUser") || {}).value || "bitrix").trim(),
+          path: ((document.getElementById("dwProdPath") || {}).value || "").trim(),
+          url: ((document.getElementById("dwProdUrl") || {}).value || "").trim(),
+          multisiteRoots: multisiteRaw.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+        },
+      };
+      if (vscode) {
+        vscode.postMessage({ type: isVerify ? "verifyDeploySetup" : "saveDeployConfig", config: cfgPayload });
+      } else {
+        copyText("Сохрани настройки в .agents/deploy.json:\\n" + JSON.stringify(cfgPayload, null, 2), "Конфигурация .agents/deploy.json скопирована");
+      }
+      return;
+    }
+
+    if (ev.target.closest("#deployStageBtn")) {
+      if (vscode) vscode.postMessage({ type: "deployStage" });
+      else copyText("node antigravity-bitrix-core/scripts/bitrix-deploy-engine.mjs . --deploy-stage --apply-local", "Команда выкатки на Stage скопирована");
+      return;
+    }
+
+    if (ev.target.closest("#deployProdBtn")) {
+      if (vscode) vscode.postMessage({ type: "deployProd" });
+      else copyText("node antigravity-bitrix-core/scripts/bitrix-deploy-engine.mjs . --deploy-prod --apply-local", "Команда выкатки на Prod скопирована");
+      return;
+    }
+
+    if (ev.target.closest("#rollbackProdBtn")) {
+      const tg = ((document.getElementById("rollbackTagSelect") || {}).value || "").trim();
+      if (!tg) return;
+      if (vscode) vscode.postMessage({ type: "rollbackProd", tag: tg });
+      else copyText("node antigravity-bitrix-core/scripts/bitrix-deploy-engine.mjs . --rollback " + tg, "Команда отката скопирована");
+      return;
+    }
+
+    if (ev.target.closest("#registerQaTaskBtn")) {
+      const id = ((document.getElementById("qaRegId") || {}).value || "").trim();
+      const title = ((document.getElementById("qaRegTitle") || {}).value || "").trim();
+      const files = ((document.getElementById("qaRegFiles") || {}).value || "").trim();
+      const invariants = ((document.getElementById("qaRegInvariants") || {}).value || "").trim();
+      const cmd = ((document.getElementById("qaRegCmd") || {}).value || "").trim();
+      const uat = ((document.getElementById("qaRegUat") || {}).value || "").trim();
+      if (!id || !title) {
+        showToast("Укажите ID и название задачи");
+        return;
+      }
+      if (vscode) {
+        vscode.postMessage({ type: "registerQaTask", taskId: id, title: title, files: files, invariants: invariants, autotestCommand: cmd, manualUatSteps: uat });
+      } else {
+        copyText('node antigravity-bitrix-qa/scripts/bitrix-test-runner.mjs . --register --id "' + id + '" --title "' + title + '" --cmd "' + cmd + '" --files "' + files + '"', "Команда регистрации QA паспорта скопирована");
+      }
+      return;
+    }
+
+    if (ev.target.closest("#runBatchAllBtn")) {
+      if (vscode) vscode.postMessage({ type: "runQaTests", all: true, env: "stage" });
+      else copyText("node antigravity-bitrix-qa/scripts/bitrix-test-runner.mjs . --run --all --env stage", "Команда запуска всех автотестов скопирована");
+      return;
+    }
+
+    if (ev.target.closest("#runBatchSelectedBtn")) {
+      const ids = [];
+      document.querySelectorAll(".batch-qa-cb:checked").forEach(function (cb) { if (cb.value) ids.push(cb.value); });
+      if (ids.length === 0) { showToast("Выберите хотя бы один тест"); return; }
+      if (vscode) vscode.postMessage({ type: "runQaTests", taskIds: ids, env: "stage" });
+      else copyText("node antigravity-bitrix-qa/scripts/bitrix-test-runner.mjs . --run --tasks " + ids.join(",") + " --env stage", "Команда запуска выбранных тестов скопирована");
+      return;
+    }
+
+    const runOneBtn = ev.target.closest("[data-run-qa-one]");
+    if (runOneBtn && runOneBtn.dataset.runQaOne) {
+      const tid = runOneBtn.dataset.runQaOne;
+      if (vscode) vscode.postMessage({ type: "runQaTests", taskIds: [tid], env: "stage" });
+      else copyText("node antigravity-bitrix-qa/scripts/bitrix-test-runner.mjs . --run --tasks " + tid + " --env stage", "Команда запуска теста " + tid + " скопирована");
+      return;
+    }
+
+    const uatBtn = ev.target.closest("[data-uat-pass]");
+    if (uatBtn && uatBtn.dataset.uatPass) {
+      const tid = uatBtn.dataset.uatPass;
+      if (vscode) vscode.postMessage({ type: "recordManualUat", taskId: tid, verdict: "PASS", env: "stage", note: "Подтверждено в Command Center" });
+      else copyText("node antigravity-bitrix-qa/scripts/bitrix-test-runner.mjs . --uat " + tid + ' --verdict PASS --env stage --note "Manual UAT PASS"', "Команда фиксации UAT скопирована");
+      return;
+    }
+
+    const brBtn = ev.target.closest("[data-create-branch]");
+    if (brBtn && brBtn.dataset.createBranch) {
+      const tid = brBtn.dataset.createBranch;
+      const ttl = brBtn.dataset.branchTitle || "";
+      if (vscode) vscode.postMessage({ type: "createTaskBranch", taskId: tid, size: "M", title: ttl, apply: true });
+      else copyText("node antigravity-bitrix-core/scripts/bitrix-deploy-engine.mjs . --branch " + tid + ' --size M --title "' + ttl + '" --apply', "Команда создания ветки скопирована");
+      return;
+    }
+
+    const triageBtn = ev.target.closest("[data-triage-btn]");
+    if (triageBtn && triageBtn.dataset.triageBtn) {
+      const tid = triageBtn.dataset.triageBtn;
+      const act = triageBtn.dataset.triageAct || "fix_prompt";
+      const noteEl = document.querySelector('[data-triage-input="' + tid + '"]');
+      const note = noteEl ? noteEl.value.trim() : "";
+      if (act === "ignore_feature" && note.length < 3) {
+        showToast("Введите комментарий для «Игнорировать / Это фича»");
+        return;
+      }
+      if (act === "fix_prompt" && !vscode) {
+        copyText("node antigravity-bitrix-qa/scripts/bitrix-test-runner.mjs . --triage " + tid + " --action fix_prompt", "Команда генерации промпта фикса скопирована");
+        return;
+      }
+      if (vscode) {
+        vscode.postMessage({ type: "triageQaFailure", taskId: tid, action: act, note: note });
+      } else {
+        copyText("node antigravity-bitrix-qa/scripts/bitrix-test-runner.mjs . --triage " + tid + " --action " + act + (note ? ' --note "' + note + '"' : ""), "Команда триажа скопирована");
+      }
+      return;
+    }
+
+    const commImplBtn = ev.target.closest("[data-comm-implemented]");
+    if (commImplBtn && commImplBtn.dataset.commImplemented) {
+      const fname = commImplBtn.dataset.commImplemented;
+      if (vscode) vscode.postMessage({ type: "markCommunitySkillImplemented", filename: fname, version: "v3.2.0" });
+      else copyText("node antigravity-bitrix-core/scripts/bitrix-skill-collector.mjs . --mark-implemented " + fname + " --version v3.2.0", "Команда отметки внедрения скопирована");
+      return;
+    }
+
     if (ev.target.id === "closeCopyModal" || ev.target.id === "copyModal") {
       const modal = document.getElementById("copyModal");
       if (modal) modal.classList.add("hidden");
@@ -2627,6 +3150,17 @@ const clientScript = `
       showToast("Профиль чеклиста переключён на «" + draftCmsChecklist.archetypeLabel + "»");
       return;
     }
+    const qaStatusSel = ev.target.closest(".qa-task-status-sel");
+    if (qaStatusSel && qaStatusSel.dataset.qaTask) {
+      const tid = qaStatusSel.dataset.qaTask;
+      const nextSt = qaStatusSel.value;
+      if (vscode) {
+        vscode.postMessage({ type: "setTaskStatus", taskId: tid, status: nextSt });
+      } else {
+        copyText("node antigravity-bitrix-core/scripts/bitrix-deploy-engine.mjs . --set-status " + tid + " --status " + nextSt, "Команда смены статуса скопирована");
+      }
+      return;
+    }
     const skillCb = ev.target.closest(".skill-include-cb");
     if (skillCb && skillCb.dataset.skillFile) {
       const fname = skillCb.dataset.skillFile;
@@ -2703,6 +3237,14 @@ const clientScript = `
     });
   }
 
+  const qaSearch = document.getElementById("qaCatalogSearch");
+  if (qaSearch) {
+    qaSearch.addEventListener("input", function (e) {
+      state.qaSearch = e.target.value;
+      renderReleaseAndDeploy();
+    });
+  }
+
   // Initial render
   try {
     renderHeader();
@@ -2710,6 +3252,7 @@ const clientScript = `
     renderBlindSpots();
     renderTrackFilters();
     renderInitiatives();
+    renderReleaseAndDeploy();
     renderKnowledge();
     renderCmsChecklist();
     renderVelocityAndSprints();
@@ -2717,6 +3260,7 @@ const clientScript = `
     renderGitAndLocal();
     renderEcosystem();
     renderPermissionsMatrix();
+    renderCommunitySkills();
     renderLearnedSkills();
     switchTab("orchestrator");
   } catch (err) {
@@ -2817,6 +3361,7 @@ const html = `<!DOCTYPE html>
 
       <nav class="tab-bar" role="tablist" aria-label="Разделы дашборда">
         <button type="button" class="tab-btn" role="tab" aria-selected="true" data-tab="orchestrator">Оркестратор</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="release">Релиз, Деплой и Тесты</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="knowledge">Знания</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="backlog">Бэклог</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="git">Git и /local/</button>
@@ -2839,6 +3384,14 @@ const html = `<!DOCTYPE html>
 
       <div class="panel col">
         <div class="row-between">
+          <h2 class="title-md">Радар смежного функционала и инвариантов</h2>
+          <span class="text-xs muted">Граф /local/ + 90-дн. Co-Changes + ADR</span>
+        </div>
+        <div id="impactRadarBox" class="col" style="gap:6px;"></div>
+      </div>
+
+      <div class="panel col">
+        <div class="row-between">
           <div id="trackFilters" class="row"></div>
           <div class="row text-xs">
             <span class="muted">Сортировка:</span>
@@ -2851,6 +3404,159 @@ const html = `<!DOCTYPE html>
           </div>
         </div>
         <div id="initiativesList" class="col"></div>
+      </div>
+    </section>
+
+    <!-- TAB 1B: RELEASE, GIT DEPLOY STAGE->PROD & PERPETUAL QA CATALOG -->
+    <section id="tab-release" class="tab-panel hidden col">
+      <div class="panel col">
+        <div class="row-between">
+          <div>
+            <h2 class="title-md">Двухконтурный Git-деплой (Локально -&gt; Тест -&gt; Бой) и Stage Gate</h2>
+            <div class="text-xs muted">Управляемая доставка без SFTP: на Продакшен попадает только код, проверенный автотестом или ручным UAT на Тестовом контуре.</div>
+          </div>
+          <span id="deploySetupStatusBadge" class="tag mono">—</span>
+        </div>
+
+        <div id="deployContoursStrip" class="grid-3"></div>
+
+        <div class="row-between">
+          <div class="row">
+            <button type="button" id="openDeployWizardBtn" class="btn">⚙️ Запустить мастер настройки деплоя</button>
+            <button type="button" id="deployStageBtn" class="btn">Выкатить на Тест (Stage)</button>
+            <button type="button" id="deployProdBtn" class="btn btn-primary">Выкатить на Прод (Prod)</button>
+          </div>
+          <div id="rollbackControls" class="row hidden">
+            <select id="rollbackTagSelect" class="select mono"></select>
+            <button type="button" id="rollbackProdBtn" class="btn">Откатить Прод</button>
+          </div>
+        </div>
+
+        <div id="stageGateBox" class="subcard"></div>
+
+        <details id="deployWizardDetails">
+          <summary>
+            <span>Мастер настройки Git-деплоя (.agents/deploy.json — без паролей и ключей)</span>
+            <span class="text-link lbl-open">Настроить</span>
+            <span class="text-link lbl-close">Свернуть</span>
+          </summary>
+          <div class="details-body">
+            <div class="grid-3">
+              <div class="col" style="gap:4px;">
+                <label class="text-xs muted" for="dwTransport">Режим транспорта</label>
+                <select id="dwTransport" class="select">
+                  <option value="git_remote_ssh">Приватный Remote (GitHub/GitLab + Deploy Key)</option>
+                  <option value="direct_ssh_bare">Direct SSH Bare Repo на своём сервере</option>
+                </select>
+              </div>
+              <div class="col" style="gap:4px;">
+                <label class="text-xs muted" for="dwRemoteUrl">SSH URL репозитория</label>
+                <input id="dwRemoteUrl" type="text" class="input mono" placeholder="git@github.com:org/repo.git" />
+              </div>
+              <div class="col" style="gap:4px;">
+                <label class="text-xs muted" for="dwOwner">Владелец файлов (BitrixVM)</label>
+                <input id="dwOwner" type="text" class="input mono" value="bitrix:bitrix" />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="subcard col" style="gap:6px;">
+                <strong class="text-xs">Тестовый контур (Stage)</strong>
+                <div class="grid-2">
+                  <input id="dwStageHost" type="text" class="input mono" placeholder="Stage SSH Host" />
+                  <input id="dwStagePort" type="number" class="input mono" placeholder="22" />
+                </div>
+                <div class="grid-2">
+                  <input id="dwStageUser" type="text" class="input mono" placeholder="SSH User (bitrix)" />
+                  <input id="dwStagePath" type="text" class="input mono" placeholder="/home/bitrix/ext_www/stage.example.com" />
+                </div>
+                <input id="dwStageUrl" type="text" class="input mono" placeholder="https://stage.example.com" />
+              </div>
+              <div class="subcard col" style="gap:6px;">
+                <strong class="text-xs">Боевой контур (Prod)</strong>
+                <div class="grid-2">
+                  <input id="dwProdHost" type="text" class="input mono" placeholder="Prod SSH Host" />
+                  <input id="dwProdPort" type="number" class="input mono" placeholder="22" />
+                </div>
+                <div class="grid-2">
+                  <input id="dwProdUser" type="text" class="input mono" placeholder="SSH User (bitrix)" />
+                  <input id="dwProdPath" type="text" class="input mono" placeholder="/home/bitrix/www" />
+                </div>
+                <input id="dwProdUrl" type="text" class="input mono" placeholder="https://example.com" />
+              </div>
+            </div>
+            <div class="col" style="gap:4px;">
+              <label class="text-xs muted" for="dwMultisite">Дочерние корни мультисайта с общим /local/ (через запятую)</label>
+              <input id="dwMultisite" type="text" class="input mono" placeholder="/home/bitrix/ext_www/site2, /home/bitrix/ext_www/site3" />
+            </div>
+            <div class="row" style="justify-content:flex-end;">
+              <button type="button" id="verifyDeployWizardBtn" class="btn">Проверить параметры</button>
+              <button type="button" id="saveDeployWizardBtn" class="btn btn-primary">Сохранить .agents/deploy.json</button>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="panel col">
+        <div class="row-between">
+          <div>
+            <h2 class="title-md">Очередь релиза (7 статусов задач и двухслойный обзор)</h2>
+            <div class="text-xs muted">Переключайтесь между бизнес-статусом задач и техническим списком коммитов и файлов.</div>
+          </div>
+          <div class="row">
+            <button type="button" class="filter-btn" data-release-view="tasks" aria-pressed="true">По задачам</button>
+            <button type="button" class="filter-btn" data-release-view="commits" aria-pressed="false">Коммиты и файлы</button>
+          </div>
+        </div>
+        <div id="releaseQueueBody" class="col" style="gap:8px;"></div>
+      </div>
+
+      <div class="panel col">
+        <div class="row-between">
+          <div>
+            <h2 class="title-md">Проверка после выкатки на Тест (Связанные автотесты)</h2>
+            <div class="text-xs muted">Подбор прямых и смежных регрессионных проверок.</div>
+          </div>
+          <div class="row">
+            <button type="button" id="runBatchSelectedBtn" class="btn">Запустить выбранные</button>
+            <button type="button" id="runBatchAllBtn" class="btn btn-primary">Запустить все автотесты</button>
+          </div>
+        </div>
+        <div id="postStageBatchBox" class="col" style="gap:6px;"></div>
+      </div>
+
+      <div class="panel col">
+        <div class="row-between">
+          <div>
+            <h2 class="title-md">Вечный каталог автотестов, Ручной UAT и Триаж ошибок</h2>
+            <div class="text-xs muted">Паспорта задач (docs/qa/registry.json) и полная история прогонов (.agents/qa-runs.jsonl).</div>
+          </div>
+          <input id="qaCatalogSearch" type="search" class="input" placeholder="Поиск по ID, названию или файлу..." />
+        </div>
+
+        <details>
+          <summary>
+            <span>+ Зарегистрировать паспорт задачи и автотест</span>
+            <span class="text-link lbl-open">Открыть форму</span>
+            <span class="text-link lbl-close">Скрыть</span>
+          </summary>
+          <div class="details-body">
+            <div class="grid-2">
+              <input id="qaRegId" type="text" class="input mono" placeholder="ID задачи (напр. TASK-01)" />
+              <input id="qaRegTitle" type="text" class="input" placeholder="Название сценария / проверки" />
+            </div>
+            <div class="grid-2">
+              <input id="qaRegFiles" type="text" class="input mono" placeholder="Связанные файлы (через запятую)" />
+              <input id="qaRegCmd" type="text" class="input mono" placeholder="Команда автотеста (напр. php -l local/init.php)" />
+            </div>
+            <input id="qaRegInvariants" type="text" class="input" placeholder="Инварианты (через ;)" />
+            <input id="qaRegUat" type="text" class="input" placeholder="Шаги ручного UAT" />
+            <div class="row" style="justify-content:flex-end;">
+              <button type="button" id="registerQaTaskBtn" class="btn btn-primary">Сохранить QA-паспорт</button>
+            </div>
+          </div>
+        </details>
+
+        <div id="qaCatalogList" class="col" style="gap:8px;"></div>
       </div>
     </section>
 
@@ -3207,6 +3913,17 @@ const html = `<!DOCTYPE html>
         </details>
 
         <div id="learnedSkillsList" class="col" style="gap:8px;"></div>
+      </div>
+
+      <div class="panel col">
+        <div class="row-between">
+          <div>
+            <h2 class="title-md">Принятые предложения из GitHub PR (docs/community-learned-skills/)</h2>
+            <div class="text-xs muted">Центр просмотра и внедрения влитых PR: промпт внедрения по Maintainer Spec и фиксация статуса реализации.</div>
+          </div>
+          <span id="communitySkillsBadge" class="tag mono">—</span>
+        </div>
+        <div id="communitySkillsList" class="col" style="gap:8px;"></div>
       </div>
     </section>
   </div>

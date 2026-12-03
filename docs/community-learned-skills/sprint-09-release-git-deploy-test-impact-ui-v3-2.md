@@ -6,6 +6,8 @@ category: "architecture-proposal"
 targetPlugin: "antigravity-bitrix-core"
 createdAt: "2026-12-02"
 excluded: false
+implemented: true
+implementedVersion: "v3.2.0"
 ---
 
 # Спринт 9 (v3.2.0): Сквозной Git-деплой, Умные Автотесты, Радар Смежного Функционала и Комфортный UI

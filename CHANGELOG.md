@@ -2,6 +2,29 @@
 
 All notable changes to the **1C-Bitrix Antigravity Ecosystem** are documented in this file.
 
+## [v3.2.0] - 2026-12-03
+
+### Added & Changed (Sprint 9 & PR #1 Integration: Git Deploy `Stage -> Prod`, Perpetual QA Catalog, Adjacent Impact Radar & Readable UI)
+- **`PLUGIN-027` — Dual-Mode `cron_agents.php` (`BX_CRONTAB_SUPPORT`) & `0-byte auto_lock` Protection**:
+  - Updated `bitrix-deploy-and-uat/SKILL.md` and `bitrix-production-audit/SKILL.md` with dual-mode `IS_PERIOD='Y'/'N'` agent runner patterns (`flock` + `PHP_SAPI === 'cli'`) and stale `bitrix/backup/auto_lock` diagnostics.
+  - Added automated detection of unsafe cron runners and `0-byte` backup lock files in `antigravity-bitrix-qa/scripts/bitrix-qa-preflight.mjs`.
+- **`PLUGIN-028` — BitrixVM Nginx `CSP frame-ancestors` Webvisor Unblock**:
+  - Added `WEBVISOR_IFRAME_BLOCKED` detection (`X-Frame-Options` without `CSP frame-ancestors`) in `antigravity-bitrix-seo-geo/scripts/fetch-seo.mjs`.
+  - Documented safe `/etc/nginx/bx/conf/general-add_header.conf` override in `bitrix-seo-technical/SKILL.md` and expanded `SAFE_DOMAINS` in `bitrix-skill-collector.mjs`.
+- **`PLUGIN-022` — Pragmatic GitHub Flow & 7-State Task Lifecycle**:
+  - Formalized task branching (`S` -> `main`, `M/L` -> `feat/*`/`fix/*`, sprint -> `sprint/*`, urgent prod -> `hotfix/*`) and the 7-state task lifecycle in `bitrix-orchestrator/SKILL.md` and `bitrix-deploy-and-uat/SKILL.md`.
+- **`PLUGIN-026` — Adjacent Impact Radar, Triple Doc Drift & Two-Way Community PR Center**:
+  - Added `antigravity-bitrix-core/scripts/bitrix-impact-analyzer.mjs` combining `/local/` dependency graph, 90-day hidden co-changes, ADR invariants, and QA passports (`docs/qa/registry.json`).
+  - Upgraded `bitrix-doc-drift.mjs` to Triple Integrity (`Code <-> Memory/ADR <-> QA Passport`) and extended `bitrix-skill-collector.mjs` with `Maintainer Spec` generation, `docs/community-learned-skills/` listing/completion tracking, plus `.github/workflows/skill-pr-check.yml`.
+- **`PLUGIN-025` — Perpetual QA Regression Catalog & 3-Way Error Triage (`bitrix-test-runner.mjs`)**:
+  - Added `antigravity-bitrix-qa/scripts/bitrix-test-runner.mjs` managing persistent task specs (`docs/qa/registry.json`, `docs/qa/specs/<ID>.md`), append-only history (`.agents/qa-runs.jsonl`), automated/UAT verdicts, and 3-action triage (`fix_prompt`, `ignore_feature` with mandatory reason, `to_backlog`).
+- **`PLUGIN-024` — Two-Stage Git Deploy Engine (`Stage -> Prod`) & Hard Stage Gate (`bitrix-deploy-engine.mjs`)**:
+  - Added `antigravity-bitrix-core/scripts/bitrix-deploy-engine.mjs` with zero-secrets `.agents/deploy.json` (GitHub Remote + Deploy Key / Direct SSH Bare Repo + multisite `/local/`), strict `evaluateStageGate()`, automatic `release-backup-*` rollback tags, and cache hygiene markers.
+- **`PLUGIN-023` — Comfortable Readable UI (`13.5–14px`) & Command Center Tab «Релиз, Деплой и Тесты»**:
+  - Refined `bitrix-dashboard-render.mjs` (`schemaVersion: "2.4"`) and `antigravity-bitrix-ide-panel/extension.js` typography (`13.5–14px`, `#eef2f6`/`#b4bfd0`), removed decorative emojis on status indicators/progress bars, added Tab «Релиз, Деплой и Тесты» (Deploy Wizard, Hard Stage Gate, Rollback, Dual-Layer diff view, Post-Stage tests, Perpetual QA Catalog & 3-way Triage), Impact Radar on Tab 1, and PR #1 Community Skills panel on Tab «Навыки и PR».
+- **CI Modernization**:
+  - Upgraded `.github/workflows/ci.yml` to `actions/checkout@v5`, `actions/setup-node@v5`, Node.js `[20, 22, 24]`, and community learned skill verification.
+
 ## [v3.1.0] - 2026-11-27
 
 ### Added & Fixed (Sprint 8: Evidence Gate & Clean-Room 1C-Bitrix Codebase Intelligence)

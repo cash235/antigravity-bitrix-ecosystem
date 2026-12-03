@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "1.0",
+  "updatedAt": "2026-12-03",
+  "tasks": [
+    {
+      "id": "PLUGIN-022",
+      "title": "Git-ветвление, 7 статусов и тройной чек Doc Drift",
+      "status": "verified_stage",
+      "branch": "sprint/09-release-deploy-qa-ui",
+      "files": [
+        "antigravity-bitrix-core/scripts/bitrix-doc-drift.mjs",
+        "docs/memory/decisions.md"
+      ],
+      "invariants": [],
+      "adrRefs": [
+        "ADR-04"
+      ],
+      "specPath": "docs/qa/specs/PLUGIN-022.md",
+      "autotest": {
+        "kind": "cli",
+        "command": "node antigravity-bitrix-core/scripts/bitrix-doc-drift.mjs . --compact --strict"
+      },
+      "manualUat": {
+        "steps": [
+          "Открыть целевой маршрут после Stage деплоя",
+          "Проверить основной сценарий без ошибок консоли/HTTP 5xx"
+        ]
+      },
+      "triage": null,
+      "updatedAt": "2026-12-03"
+    },
+    {
+      "id": "PLUGIN-026",
+      "title": "Two-Way PR Center и скан комьюнити-навыков",
+      "status": "verified_stage",
+      "branch": "sprint/09-release-deploy-qa-ui",
+      "files": [
+        "antigravity-bitrix-core/scripts/bitrix-skill-collector.mjs",
+        "antigravity-bitrix-core/scripts/bitrix-impact-analyzer.mjs",
+        ".github/workflows/skill-pr-check.yml"
+      ],
+      "invariants": [],
+      "adrRefs": [
+        "ADR-01"
+      ],
+      "specPath": "docs/qa/specs/PLUGIN-026.md",
+      "autotest": {
+        "kind": "cli",
+        "command": "node antigravity-bitrix-core/scripts/bitrix-skill-collector.mjs --check docs/community-learned-skills"
+      },
+      "manualUat": {
+        "steps": [
+          "Открыть целевой маршрут после Stage деплоя",
+          "Проверить основной сценарий без ошибок консоли/HTTP 5xx"
+        ]
+      },
+      "triage": null,
+      "updatedAt": "2026-12-03"
+    },
+    {
+      "id": "PLUGIN-023",
+      "title": "Security-скан экосистемы и UI-рендер Command Center",
+      "status": "verified_stage",
+      "branch": "sprint/09-release-deploy-qa-ui",
+      "files": [
+        "antigravity-bitrix-core/scripts/bitrix-dashboard-data.mjs",
+        "antigravity-bitrix-core/scripts/bitrix-dashboard-render.mjs",
+        "antigravity-bitrix-ide-panel/extension.js",
+        "scripts/skill-security-scan.mjs"
+      ],
+      "invariants": [],
+      "adrRefs": [
+        "ADR-03"
+      ],
+      "specPath": "docs/qa/specs/PLUGIN-023.md",
+      "autotest": {
+        "kind": "cli",
+        "command": "node scripts/skill-security-scan.mjs ."
+      },
+      "manualUat": {
+        "steps": [
+          "Открыть целевой маршрут после Stage деплоя",
+          "Проверить основной сценарий без ошибок консоли/HTTP 5xx"
+        ]
+      },
+      "triage": null,
+      "updatedAt": "2026-12-03"
+    }
+  ]
+}

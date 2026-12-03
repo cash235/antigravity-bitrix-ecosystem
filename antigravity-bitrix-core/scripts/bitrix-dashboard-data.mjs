@@ -15,8 +15,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildCmsChecklist } from "./bitrix-cms-checklist.mjs";
+import { buildReleaseOverview } from "./bitrix-deploy-engine.mjs";
 import { checkDocDrift } from "./bitrix-doc-drift.mjs";
-import { listLearnedSkills } from "./bitrix-skill-collector.mjs";
+import { analyzeImpact } from "./bitrix-impact-analyzer.mjs";
+import { listCommunityLearnedSkills, listLearnedSkills } from "./bitrix-skill-collector.mjs";
 
 const args = process.argv.slice(2);
 const jsonMode = args.includes("--json");
@@ -1130,8 +1132,13 @@ if (fs.existsSync(lockPath)) {
   }
 }
 
-// 6.13. Documentation Drift Check (AGENTS.md & docs/memory/*, PLUGIN-019)
+// 6.13. Documentation Drift Check (AGENTS.md, docs/memory/* & docs/qa/registry.json, PLUGIN-019 / PLUGIN-026)
 const docDrift = checkDocDrift(rootDir);
+
+// 6.14. Two-Stage Git Deploy, Stage Gate, Impact Radar & Community PR Intake (PLUGIN-022..026)
+const releaseCenter = buildReleaseOverview(rootDir);
+const impactRadar = analyzeImpact(rootDir);
+const communitySkills = listCommunityLearnedSkills(rootDir);
 
 // 7. Automated Heuristic PM & Orchestrator Signals
 const pmSignals = [];
@@ -1258,7 +1265,7 @@ if (ecosystem.core) score += 10;
 if (latestDaily && latestDaily.ageDays <= 7) score += 5;
 
 const payload = {
-  schemaVersion: "2.3",
+  schemaVersion: "2.4",
   generatedAt: new Date().toISOString(),
   projectName: path.basename(rootDir),
   rootDir,
@@ -1271,6 +1278,9 @@ const payload = {
   changelog,
   cmsChecklist,
   learnedSkills,
+  communitySkills,
+  releaseCenter,
+  impactRadar,
   pipelineRuns,
   pluginsLock,
   docDrift,

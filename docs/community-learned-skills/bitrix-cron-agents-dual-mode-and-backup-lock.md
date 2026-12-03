@@ -6,6 +6,8 @@ category: "d7-backend"
 targetPlugin: "antigravity-bitrix-core"
 createdAt: "2026-12-02"
 excluded: false
+implemented: true
+implementedVersion: "v3.2.0"
 ---
 
 # Двухрежимный CLI-раннер агентов при BX_CRONTAB_SUPPORT и защита от пустого auto_lock

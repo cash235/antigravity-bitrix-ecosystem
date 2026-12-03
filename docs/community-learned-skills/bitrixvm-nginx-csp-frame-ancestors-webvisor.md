@@ -6,6 +6,8 @@ category: "seo-technical"
 targetPlugin: "antigravity-bitrix-seo-geo"
 createdAt: "2026-12-02"
 excluded: false
+implemented: true
+implementedVersion: "v3.2.0"
 ---
 
 # Разблокировка Яндекс.Вебвизора и Карты ссылок на BitrixVM через CSP frame-ancestors
