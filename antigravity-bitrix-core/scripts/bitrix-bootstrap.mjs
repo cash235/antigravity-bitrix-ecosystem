@@ -468,6 +468,9 @@ service-account*.json
 *.sql.gz
 *.dump
 
+# Runtime QA logs (do not commit)
+.agents/qa-runs.jsonl
+
 # IDE & OS
 .DS_Store
 Thumbs.db

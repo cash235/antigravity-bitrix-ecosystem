@@ -48,6 +48,11 @@ description: >
 - **Server & Composite Cache Hygiene**:
   - Enable Bitrix Auto-Composite (`AUTO_COMPOSITE = Y`) + Redis cache (`CacheEngineRedis`) to achieve TTFB `< 100ms` and eliminate anonymous `Set-Cookie: PHPSESSID` on cached GET hits.
   - Hide `X-Powered-CMS` / `X-DevSrv-CMS` / `X-Powered-By` via Nginx `headers-more` and add `Strict-Transport-Security`, `Referrer-Policy`, `Permissions-Policy`.
+  - **BitrixVM 9.x `CSP frame-ancestors` for Yandex.Metrika Webvisor & Link Map**: `/etc/nginx/bx/conf/general-add_header.conf` ships with `add_header X-Frame-Options SAMEORIGIN;`, which blocks Webvisor/Link Map iframe replay. Keep `/etc/nginx/bx/conf/bitrix_general.conf` untouched (`/pub/` and telephony exceptions live there), comment out `X-Frame-Options` in `general-add_header.conf`, and set:
+    ```nginx
+    add_header Content-Security-Policy "frame-ancestors 'self' https://yandex.ru https://yandex.com https://metrika.yandex.ru https://metrika.yandex.by https://metrika.yandex.kz https://metrica.yandex.com https://webvisor.com https://*.webvisor.com;" always;
+    ```
+    Then reload (`nginx -t && systemctl reload nginx`). When verifying inside Metrika, test in incognito if staff opt-out cookies disable `tag.js`.
   - Include `webp|avif` in Nginx `expires max;` static locations.
   - Define both `BX_PULL_DISABLED` and `BX_PULL_SKIP_INIT` in `init.php` for public anonymous storefront visits on Bitrix24 boxes so `pull`/`protobuf`/`dexie` bundles do not bloat guest pages.
 - **Core Web Vitals & Clean Assets**:

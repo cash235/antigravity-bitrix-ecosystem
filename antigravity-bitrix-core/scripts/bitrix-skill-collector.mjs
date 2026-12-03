@@ -48,10 +48,32 @@ const SAFE_DOMAINS = new Set([
   "developers.google.com",
   "yandex.ru",
   "yandex.com",
+  "mc.yandex.ru",
+  "metrika.yandex.ru",
+  "metrika.yandex.by",
+  "metrika.yandex.kz",
+  "metrica.yandex.com",
+  "webvisor.com",
+  "webmaster.yandex.ru",
   "google.com",
+  "googletagmanager.com",
+  "www.googletagmanager.com",
+  "google-analytics.com",
+  "www.google-analytics.com",
+  "analytics.google.com",
+  "search.google.com",
+  "gitlab.com",
   "bitrix24.ru",
   "bitrix24.com",
 ]);
+
+function isSafeDomain(host) {
+  const d = String(host || "").toLowerCase();
+  if (!d) return false;
+  if (SAFE_DOMAINS.has(d)) return true;
+  if (d.endsWith(".webvisor.com") || d.endsWith(".example.com")) return true;
+  return false;
+}
 
 const SAFE_EMAILS = new Set([
   "user@example.com",
@@ -280,12 +302,7 @@ export function sanitizeSkillContent(rawText) {
     const urlDomainRe = /\b(https?:\/\/)([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+)(:\d+)?/gi;
     line = line.replace(urlDomainRe, (full, proto, host, port = "") => {
       const h = host.toLowerCase();
-      if (
-        SAFE_DOMAINS.has(h) ||
-        h.endsWith(".example.com") ||
-        h.endsWith(".1c-bitrix.ru") ||
-        h.endsWith(".github.io")
-      ) {
+      if (isSafeDomain(h) || h.endsWith(".1c-bitrix.ru") || h.endsWith(".github.io")) {
         return full;
       }
       findings.push({
@@ -303,7 +320,7 @@ export function sanitizeSkillContent(rawText) {
       const h = host.toLowerCase();
       const tld = h.split(".").pop() || "";
       if (SAFE_TLD_CODE_EXCLUSIONS.has(tld)) return host;
-      if (SAFE_DOMAINS.has(h) || h.endsWith(".example.com") || h.endsWith(".1c-bitrix.ru")) return host;
+      if (isSafeDomain(h) || h.endsWith(".1c-bitrix.ru")) return host;
       // Avoid flagging Bitrix PHP namespaces or file names like sale.order.ajax
       if (/^(?:bitrix|sale|catalog|iblock|main|crm|system|local)\./i.test(h)) return host;
       findings.push({
@@ -353,6 +370,8 @@ function parseSkillMarkdown(raw) {
     targetPlugin: "antigravity-bitrix-core",
     createdAt: "",
     excluded: false,
+    implemented: false,
+    implementedVersion: "",
   };
   let body = clean;
   if (fmMatch) {
@@ -363,6 +382,7 @@ function parseSkillMarkdown(raw) {
       const k = m[1].trim();
       const v = m[2].trim().replace(/^["']|["']$/g, "");
       if (k === "excluded") meta.excluded = v === "true";
+      else if (k === "implemented") meta.implemented = v === "true";
       else if (k in meta) meta[k] = v;
     }
   }
@@ -380,6 +400,11 @@ function parseSkillMarkdown(raw) {
  */
 function serializeSkillMarkdown(meta, body) {
   const escYaml = (v) => String(v || "").replace(/\r?\n/g, " ").replace(/"/g, "'").trim();
+  const extraLines = [];
+  if (meta.implemented) {
+    extraLines.push("implemented: true");
+    if (meta.implementedVersion) extraLines.push(`implementedVersion: "${escYaml(meta.implementedVersion)}"`);
+  }
   return [
     "---",
     `id: "${escYaml(meta.id)}"`,
@@ -389,6 +414,7 @@ function serializeSkillMarkdown(meta, body) {
     `targetPlugin: "${escYaml(meta.targetPlugin || "antigravity-bitrix-core")}"`,
     `createdAt: "${escYaml(meta.createdAt || new Date().toISOString().slice(0, 10))}"`,
     `excluded: ${meta.excluded ? "true" : "false"}`,
+    ...extraLines,
     "---",
     "",
     String(body || "").trim(),
@@ -491,6 +517,20 @@ export function saveLearnedSkill(rootDir, input) {
   let title = String(input.title || "Новый паттерн 1С-Битрикс").trim();
   let summary = String(input.summary || "Практический приём, выявленный при разработке.").trim();
   let body = String(input.body || "").trim();
+
+  if (body && !/Maintainer Spec|Инструкция внедрения/i.test(body)) {
+    body +=
+      "\n\n---\n\n" +
+      "## Инструкция внедрения для Antigravity (Maintainer Spec & Implementation Prompt)\n\n" +
+      "### Целевые файлы и критерии приёмки (DoD)\n" +
+      "- Целевой плагин: `" + (input.targetPlugin || "antigravity-bitrix-core") + "`\n" +
+      "- [ ] Изменение добавлено в профильный скилл/скрипт без внешних зависимостей и PII.\n" +
+      "- [ ] Пройдены `node --check` и переустановка плагинов.\n\n" +
+      "### Готовый промпт для внедрения в проекте плагинов\n" +
+      "```text\n" +
+      "Внедри в " + (input.targetPlugin || "antigravity-bitrix-core") + " паттерн «" + title + "»: " + summary + "\n" +
+      "```\n";
+  }
 
   const initialAudit = sanitizeSkillContent(`${title}\n${summary}\n${body}`);
   if (input.autoRedact && initialAudit.blocked) {
@@ -771,6 +811,70 @@ export function submitSkillsPullRequest(rootDir, selectedFilenames) {
   }
 }
 
+/**
+ * List accepted community learned skills from `docs/community-learned-skills/*.md` (Two-Way PR Center).
+ * @param {string} rootDir
+ */
+export function listCommunityLearnedSkills(rootDir) {
+  const dir = path.join(rootDir, "docs", "community-learned-skills");
+  if (!fs.existsSync(dir)) {
+    return { dir: "docs/community-learned-skills", exists: false, count: 0, pendingCount: 0, implementedCount: 0, skills: [] };
+  }
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
+  const skills = [];
+  for (const filename of files) {
+    const raw = fs.readFileSync(path.join(dir, filename), "utf8");
+    const { meta, body } = parseSkillMarkdown(raw);
+    const audit = sanitizeSkillContent(`${meta.title}\n${meta.summary}\n${body}`);
+    const promptMatch = body.match(/###\s+Готовый промпт[^\r\n]*\r?\n+```(?:text|markdown)?\r?\n([\s\S]*?)```/i);
+    const implementationPrompt = promptMatch
+      ? promptMatch[1].trim()
+      : `Внедри принятое предложение из docs/community-learned-skills/${filename} (${meta.title}) в ${meta.targetPlugin || "antigravity-bitrix-core"} согласно его Maintainer Spec.`;
+    skills.push({
+      filename,
+      relPath: `docs/community-learned-skills/${filename}`,
+      id: meta.id || filename.replace(/\.md$/i, ""),
+      title: meta.title,
+      summary: meta.summary,
+      category: meta.category || "d7-backend",
+      targetPlugin: meta.targetPlugin || "antigravity-bitrix-core",
+      createdAt: meta.createdAt || "",
+      implemented: Boolean(meta.implemented),
+      implementedVersion: meta.implementedVersion || "",
+      verdict: audit.verdict,
+      blocked: audit.blocked,
+      findingsCount: audit.findings.length,
+      implementationPrompt,
+    });
+  }
+  const implementedCount = skills.filter((s) => s.implemented).length;
+  return {
+    dir: "docs/community-learned-skills",
+    exists: true,
+    count: skills.length,
+    pendingCount: skills.length - implementedCount,
+    implementedCount,
+    skills,
+  };
+}
+
+/**
+ * Mark an accepted community learned skill as implemented in a target version.
+ * @param {string} rootDir
+ * @param {string} filename
+ * @param {string} [version]
+ */
+export function markCommunitySkillImplemented(rootDir, filename, version = "v3.2.0") {
+  const safeName = path.basename(filename);
+  const fullPath = path.join(rootDir, "docs", "community-learned-skills", safeName);
+  if (!fs.existsSync(fullPath)) throw new Error(`Файл не найден: docs/community-learned-skills/${safeName}`);
+  const { meta, body } = parseSkillMarkdown(fs.readFileSync(fullPath, "utf8"));
+  meta.implemented = true;
+  meta.implementedVersion = version;
+  fs.writeFileSync(fullPath, serializeSkillMarkdown(meta, body), "utf8");
+  return { filename: safeName, implemented: true, implementedVersion: version };
+}
+
 // CLI execution
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) {
@@ -779,7 +883,7 @@ if (isMain) {
     const idx = cliArgs.indexOf(name);
     return idx !== -1 && idx + 1 < cliArgs.length && !cliArgs[idx + 1].startsWith("--") ? cliArgs[idx + 1] : null;
   }
-  const valueFlags = new Set(["--check", "--title", "--summary", "--plugin", "--category", "--body", "--sanitize", "--files"]);
+  const valueFlags = new Set(["--check", "--title", "--summary", "--plugin", "--category", "--body", "--sanitize", "--files", "--mark-implemented", "--version"]);
   let dirArg = null;
   for (let i = 0; i < cliArgs.length; i++) {
     if (valueFlags.has(cliArgs[i])) {
@@ -793,10 +897,31 @@ if (isMain) {
 
   if (cliArgs.includes("--check")) {
     const target = flagVal("--check");
-    const raw = target ? fs.readFileSync(path.resolve(target), "utf8") : "";
+    const absTarget = target ? path.resolve(target) : null;
+    if (absTarget && fs.existsSync(absTarget) && fs.statSync(absTarget).isDirectory()) {
+      const mdFiles = fs.readdirSync(absTarget).filter((f) => f.endsWith(".md")).sort();
+      let anyBlocked = false;
+      const results = [];
+      for (const f of mdFiles) {
+        const res = sanitizeSkillContent(fs.readFileSync(path.join(absTarget, f), "utf8"));
+        if (res.blocked) anyBlocked = true;
+        results.push({ file: f, verdict: res.verdict, findingsCount: res.findings.length });
+        if (!jsonMode) console.log(`${f}: Verdict: ${res.verdict} (${res.findings.length} findings)`);
+      }
+      if (jsonMode) console.log(JSON.stringify({ verdict: anyBlocked ? "BLOCK" : "PASS", files: results }, null, 2));
+      process.exit(anyBlocked ? 2 : 0);
+    }
+    const raw = absTarget && fs.existsSync(absTarget) ? fs.readFileSync(absTarget, "utf8") : "";
     const res = sanitizeSkillContent(raw);
     console.log(jsonMode ? JSON.stringify(res, null, 2) : `Verdict: ${res.verdict} (${res.findings.length} findings)`);
     process.exit(res.blocked ? 2 : 0);
+  } else if (cliArgs.includes("--community-list")) {
+    const res = listCommunityLearnedSkills(rootDir);
+    console.log(jsonMode ? JSON.stringify(res, null, 2) : `Community skills: ${res.count} (pending=${res.pendingCount}, implemented=${res.implementedCount})`);
+  } else if (cliArgs.includes("--mark-implemented")) {
+    const fn = flagVal("--mark-implemented") || "";
+    const ver = flagVal("--version") || "v3.2.0";
+    console.log(JSON.stringify(markCommunitySkillImplemented(rootDir, fn, ver), null, 2));
   } else if (cliArgs.includes("--add")) {
     const res = saveLearnedSkill(rootDir, {
       title: flagVal("--title") || "Bitrix D7 Pattern",

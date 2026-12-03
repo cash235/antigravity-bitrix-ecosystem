@@ -8,6 +8,7 @@ HANDOFF_*.md
 service-account*.json
 *.pem
 *.key
+.agents/qa-runs.jsonl
 
 # Build artifacts & dependencies
 node_modules/

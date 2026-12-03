@@ -1,0 +1,28 @@
+name: Community Skill PR Check
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "docs/community-learned-skills/**"
+      - ".agents/learned-skills/**"
+
+jobs:
+  skill-pr-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Run Fail-Closed PII & Secret Sanitizer on community skills
+        run: |
+          if [ -d "docs/community-learned-skills" ]; then
+            node antigravity-bitrix-core/scripts/bitrix-skill-collector.mjs --check docs/community-learned-skills
+          fi
+
+      - name: Run Prompt-Injection & Supply-Chain Scanner
+        run: node scripts/skill-security-scan.mjs .

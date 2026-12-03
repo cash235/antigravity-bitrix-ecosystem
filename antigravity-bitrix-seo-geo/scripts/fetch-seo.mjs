@@ -101,7 +101,27 @@ export async function inspectUrl(url) {
   const headHtml = (html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i) || ["", ""])[1];
   const gtmInHead = /googletagmanager\.com\/(gtm\.js|gtag\/js)\?id=/i.test(headHtml);
   const hasCookieBanner = /cookie[-_]?consent|cookie[-_]?banner|cookie[-_]?notice/i.test(html);
-  const hasYandexMetrika = /mc\.yandex\.ru\/metrika\/tag\.js|__ymCounterId|ym\(\s*\d+/i.test(html);
+  const hasYandexMetrika = /mc\.yandex\.(?:ru|com|by|kz)\/metrika\/tag\.js|__ymCounterId|ym\(\s*\d+/i.test(html);
+  const hasWebvisor = /webvisor\s*:\s*(?:true|1|2)|mc\.yandex\.(?:ru|com|by|kz)\/metrika\/tag\.js/i.test(html);
+
+  const xFrameOptions = headers["x-frame-options"] || null;
+  const cspHeader = headers["content-security-policy"] || null;
+  const cspFrameAncestors = cspHeader
+    ? (cspHeader.match(/frame-ancestors\s+([^;]+)/i) || [])[1]?.trim() || null
+    : null;
+  const webvisorIframeBlocked = Boolean(
+    hasWebvisor && xFrameOptions && /\b(SAMEORIGIN|DENY)\b/i.test(xFrameOptions) && !cspFrameAncestors
+  );
+
+  const warnings = [];
+  if (webvisorIframeBlocked) {
+    warnings.push({
+      code: "WEBVISOR_IFRAME_BLOCKED",
+      message:
+        `Yandex Metrika/Webvisor detected on page while HTTP header X-Frame-Options: ${xFrameOptions} blocks iframe playback without CSP frame-ancestors. ` +
+        `Replace X-Frame-Options in /etc/nginx/bx/conf/general-add_header.conf with Content-Security-Policy: frame-ancestors 'self' https://yandex.ru https://yandex.com ... (keep bitrix_general.conf intact; check staff opt-out cookie in incognito).`,
+    });
+  }
 
   let canonical = null;
   const hreflangs = [];
@@ -201,6 +221,8 @@ export async function inspectUrl(url) {
       setsPhpsessid,
       xRobotsTag: headers["x-robots-tag"] || null,
       cacheControl: headers["cache-control"] || null,
+      xFrameOptions,
+      cspFrameAncestors,
     },
     seo: {
       title,
@@ -229,8 +251,11 @@ export async function inspectUrl(url) {
     analytics: {
       gtmInHead,
       hasYandexMetrika,
+      hasWebvisor,
       hasCookieBanner,
+      webvisorIframeBlocked,
     },
+    warnings,
   };
 }
 
@@ -258,6 +283,11 @@ if (isDirectRun || process.argv[1]?.endsWith("fetch-seo.mjs")) {
         console.log(`JSON-LD Types: ${data.seo.jsonLdTypes.join(", ") || "none"}`);
         if (data.seo.jsonLdErrors.length) {
           console.log(`JSON-LD Errors: ${data.seo.jsonLdErrors.join("; ")}`);
+        }
+        if (Array.isArray(data.warnings) && data.warnings.length > 0) {
+          for (const w of data.warnings) {
+            console.log(`[WARN] ${w.code}: ${w.message}`);
+          }
         }
         console.log(`OpenGraph: og:title=${data.seo.ogTitle ? "OK" : "EMPTY"}, og:description=${data.seo.ogDescription ? "OK" : "EMPTY"}, twitter:card=${data.seo.twitterCard || "none"}`);
         console.log(`Analytics & Consent: GTM/GA in <head>=${data.analytics.gtmInHead}, Yandex.Metrika=${data.analytics.hasYandexMetrika}, CookieBanner=${data.analytics.hasCookieBanner}`);

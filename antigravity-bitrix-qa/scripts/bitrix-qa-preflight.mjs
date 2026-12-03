@@ -126,6 +126,21 @@ function scanPhp(filePath) {
       add("info", "PUBLIC_AJAX_REVIEW", filePath, 1, "Public AJAX endpoint without check_bitrix_sessid/auth (verify strict input validation & rate/abuse safety).");
     }
   }
+
+  // Inspect dual-mode CLI agent runner when present (/local/php_interface/cron_agents.php)
+  if (/\/local\/php_interface\/cron_agents\.php$/i.test(norm)) {
+    if (!/PHP_SAPI\s*!==\s*['"]cli['"]/i.test(content)) {
+      add("high", "CRON_AGENTS_NO_CLI_GUARD", filePath, 1, "cron_agents.php lacks PHP_SAPI !== 'cli' web-access guard.");
+    }
+    if (!/\bflock\s*\(/i.test(content)) {
+      add("medium", "CRON_AGENTS_NO_FLOCK", filePath, 1, "cron_agents.php lacks flock() overlap lock to prevent concurrent runs.");
+    }
+    const hasNonPeriodicBranch = /nonperiodic/i.test(content) && /if\s*\([^)]*nonperiodic[^)]*\)[^{]*\{[\s\S]*?BX_CRONTAB/i.test(content);
+    const hasPeriodicClean = /periodic/i.test(content) && hasNonPeriodicBranch;
+    if (!hasPeriodicClean) {
+      add("high", "CRON_AGENTS_SINGLE_MODE", filePath, 1, "cron_agents.php lacks conditional periodic/nonperiodic split (without vs with BX_CRONTAB) — half of b_agent (IS_PERIOD='Y' vs 'N') will stall.");
+    }
+  }
 }
 
 function scanJs(filePath) {
@@ -161,6 +176,18 @@ for (const risky of [".env", ".env.local", "service-account.json"]) {
   const p = path.join(rootDir, risky);
   if (fs.existsSync(p)) {
     add("high", "SENSITIVE_FILE_IN_ROOT", p, 1, `Sensitive file '${risky}' present in project root (ensure it is gitignored).`);
+  }
+}
+
+// Check for stuck 0-byte bitrix/backup/auto_lock stalling cron_events.php
+const autoLockPath = path.join(rootDir, "bitrix", "backup", "auto_lock");
+if (fs.existsSync(autoLockPath)) {
+  try {
+    if (fs.statSync(autoLockPath).size === 0) {
+      add("high", "ZERO_BYTE_BACKUP_AUTOLOCK", autoLockPath, 1, "0-byte bitrix/backup/auto_lock detected; stalls cron_events.php inside backup.php. Delete the empty lock file.");
+    }
+  } catch {
+    // ignore stat failure
   }
 }
 

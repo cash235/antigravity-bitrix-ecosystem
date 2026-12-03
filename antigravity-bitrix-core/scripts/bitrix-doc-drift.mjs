@@ -286,17 +286,92 @@ export function checkDocDrift(rootDir) {
 
   const missingPaths = issues.filter((x) => x.code === "MISSING_PATH" || x.code === "MISSING_LINK_TARGET").length;
   const missingClasses = issues.filter((x) => x.code === "MISSING_PHP_CLASS").length;
-  const verdict = docsScanned.length === 0 ? "NO_MEMORY_DOCS" : issues.length === 0 ? "CLEAN" : "DRIFT";
+  let qaRegistryChecked = 0;
+
+  // 3. Triple Integrity Check: Code <-> Memory/ADR <-> QA Passport Registry (docs/qa/registry.json)
+  const qaRegistryPath = path.join(absRoot, "docs", "qa", "registry.json");
+  if (fs.existsSync(qaRegistryPath)) {
+    try {
+      const reg = JSON.parse(readSafe(qaRegistryPath));
+      const decisionsTxt = readSafe(path.join(absRoot, "docs", "memory", "decisions.md"));
+      const knownAdrs = new Set([...decisionsTxt.matchAll(/^#{2,3}\s+(ADR-\d+)\b/gim)].map((m) => m[1].toUpperCase()));
+      const tasks = Array.isArray(reg.tasks) ? reg.tasks : [];
+      for (const t of tasks) {
+        if (!t || !t.id) continue;
+        qaRegistryChecked++;
+        for (const f of Array.isArray(t.files) ? t.files : []) {
+          const clean = normalizeCandidatePath(f, isBitrixSite) || String(f || "").replace(/\\/g, "/").replace(/^\/+/, "");
+          if (!clean) continue;
+          referencesChecked++;
+          const full = path.join(absRoot, clean);
+          if (!fs.existsSync(full)) {
+            issues.push({
+              severity: "HIGH",
+              code: "MISSING_QA_REGISTRY_FILE",
+              docFile: "docs/qa/registry.json",
+              line: 1,
+              reference: `${t.id}:${clean}`,
+              message: `Паспорт теста ${t.id} в docs/qa/registry.json ссылается на несуществующий файл «${clean}».`,
+            });
+          }
+        }
+        if (t.specPath) {
+          referencesChecked++;
+          if (!fs.existsSync(path.join(absRoot, String(t.specPath).replace(/^\/+/, "")))) {
+            issues.push({
+              severity: "MEDIUM",
+              code: "MISSING_QA_SPEC",
+              docFile: "docs/qa/registry.json",
+              line: 1,
+              reference: `${t.id}:${t.specPath}`,
+              message: `Отсутствует markdown-паспорт «${t.specPath}» для задачи ${t.id}.`,
+            });
+          }
+        }
+        if (knownAdrs.size > 0 && Array.isArray(t.adrRefs)) {
+          for (const adr of t.adrRefs) {
+            const normAdr = String(adr || "").toUpperCase().trim();
+            if (!normAdr) continue;
+            referencesChecked++;
+            if (!knownAdrs.has(normAdr)) {
+              issues.push({
+                severity: "MEDIUM",
+                code: "MISSING_QA_ADR_REF",
+                docFile: "docs/qa/registry.json",
+                line: 1,
+                reference: `${t.id}:${normAdr}`,
+                message: `Паспорт ${t.id} ссылается на несуществующий инвариант «${normAdr}» в docs/memory/decisions.md.`,
+              });
+            }
+          }
+        }
+      }
+    } catch {
+      issues.push({
+        severity: "HIGH",
+        code: "INVALID_QA_REGISTRY_JSON",
+        docFile: "docs/qa/registry.json",
+        line: 1,
+        reference: "docs/qa/registry.json",
+        message: "Файл docs/qa/registry.json повреждён (невалидный JSON).",
+      });
+    }
+  }
+
+  const missingQaLinks = issues.filter((x) => x.docFile === "docs/qa/registry.json").length;
+  const verdict = docsScanned.length === 0 && qaRegistryChecked === 0 ? "NO_MEMORY_DOCS" : issues.length === 0 ? "CLEAN" : "DRIFT";
 
   return {
-    schemaVersion: "1.0",
+    schemaVersion: "1.1",
     rootDir: absRoot,
     docsScanned,
+    qaRegistryChecked,
     referencesChecked,
     verdict,
     summary: {
       missingPaths,
       missingClasses,
+      missingQaLinks,
       totalIssues: issues.length,
     },
     issues,

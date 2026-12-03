@@ -34,6 +34,46 @@ description: >
   - Verify `OPcache` reload if `opcache.validate_timestamps=0` on production.
 - **Zero-Secret Git Commits**: Before `git commit`, scan staged diffs for private keys (`BEGIN PRIVATE KEY`), OAuth tokens, DB passwords, or `.env` files.
 
+### 2.1. Cron Agents Dual-Mode Runner (`BX_CRONTAB_SUPPORT`) & Backup Lock Hygiene
+When `BX_CRONTAB_SUPPORT = true` is defined in `bitrix/php_interface/dbconn.php` and hit agents are disabled (`main/check_agents = N`), `CAgent::CheckAgents()` splits the `b_agent` queue into two mutually exclusive modes depending on `BX_CRONTAB`:
+- **`periodic` (`BX_CRONTAB` NOT defined)**: executes `IS_PERIOD = 'Y'` scheduled agents + `\CEvent::CheckEvents()`.
+- **`nonperiodic` (`define('BX_CRONTAB', true)`)**: executes `IS_PERIOD = 'N'` interval agents.
+
+Running only one mode silently stalls half of `b_agent` forever. Create an isolated CLI runner `/local/php_interface/cron_agents.php` (never edit `/bitrix/`) taking `$argv[1]` (`periodic` | `nonperiodic`) with separate per-mode `flock()` locks:
+```php
+<?php
+declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('CLI only'); }
+$mode = ($argv[1] ?? 'periodic') === 'nonperiodic' ? 'nonperiodic' : 'periodic';
+$lockFp = @fopen(sys_get_temp_dir() . '/project_bitrix_cron_agents_' . ($mode === 'nonperiodic' ? 'np' : 'p') . '.lock', 'c');
+if ($lockFp === false || !flock($lockFp, LOCK_EX | LOCK_NB)) { exit(0); }
+$_SERVER['DOCUMENT_ROOT'] = dirname(__DIR__, 2);
+$DOCUMENT_ROOT = $_SERVER['DOCUMENT_ROOT'];
+define('NO_KEEP_STATISTIC', true);
+define('NOT_CHECK_PERMISSIONS', true);
+if ($mode === 'nonperiodic') { define('BX_CRONTAB', true); }
+define('BX_WITH_ON_AFTER_EPILOG', true);
+define('BX_NO_ACCELERATOR_RESET', true);
+@set_time_limit(0);
+@ignore_user_abort(true);
+require $_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/main/include/prolog_before.php';
+\CAgent::CheckAgents();
+if ($mode === 'periodic') { \CEvent::CheckEvents(); }
+\CMain::FinalActions();
+flock($lockFp, LOCK_UN);
+fclose($lockFp);
+```
+Schedule both modes sequentially in `/etc/cron.d/bx_agents`:
+`* * * * * bitrix /usr/bin/php -f /path/to/local/php_interface/cron_agents.php periodic >/dev/null 2>&1; /usr/bin/php -f /path/to/local/php_interface/cron_agents.php nonperiodic >/dev/null 2>&1`
+
+**`bitrix/backup/auto_lock` Trap**: If an automatic backup crashes and leaves a `0-byte` `bitrix/backup/auto_lock` file, `cron_events.php` fails inside `backup.php` (`Error [1]: Can't read file`) and stalls the entire agent queue silently. Always check for 0-byte `auto_lock` and remove it if empty.
+
+### 2.2. Branching Strategy & Two-Stage Git Deploy (`Stage -> Prod`)
+Replace manual SFTP file copying with controlled Git delivery managed by `bitrix-deploy-engine.mjs` (`.agents/deploy.json`):
+- **Branching (`Pragmatic GitHub Flow`)**: `S (<= 1h)` -> `main`; `M`/`L` -> `feat/<ID>-<slug>` or `fix/<ID>-<slug>`; Sprint bundle -> `sprint/<id>-<slug>`; Urgent Prod `Q1` hotfix -> `hotfix/<slug>` from clean `main`. Merge verified branches into `main` before Production rollout.
+- **Hard Stage Gate**: Never deploy `Prod` while `deploy.status !== "ready"`, working tree is dirty, `main` has unmerged feature work, or Stage has not verified the exact `HEAD` commit (`Autotest == PASS` or `Manual UAT == PASS` or operator-recorded `ignored_feature` decision).
+- **Production Rollout Sequence**: Auto-create rollback tag `release-backup-YYYYMMDD-HHMM` -> `php -l` / `node --check` -> `git fetch --all && git pull --ff-only` -> enforce `bitrix:bitrix` ownership & multisite `/local/` symlinks -> reset OPcache + managed/template/Auto-Composite cache.
+
 ---
 
 ## 3. Manual UAT Scenario Format

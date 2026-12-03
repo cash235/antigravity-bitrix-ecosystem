@@ -204,3 +204,26 @@ However, if `ecosystem.mcps` detects an externally installed **`repowise`** MCP 
   4. `get_why` — Git commit rationale behind legacy code;
   5. `get_dead_code` — candidate unused symbols.
 - Always pair it with our **Bitrix-native** `bitrix-local-graph.mjs` (because generic AST indexers do not trace Bitrix `IncludeComponent`, `addEventHandler`, `urlrewrite.php`, or `/local/ajax/*.php`) and `bitrix-doc-drift.mjs` (for `docs/memory/*` drift).
+
+---
+
+## 12. Pragmatic GitHub Flow, 7 Task Lifecycle States & Adjacent Impact Gate (`v3.2.0`)
+
+### 12.1. Git Branching Rules by Complexity (`PLUGIN-022`)
+Never leave `M/L` or multi-task sprints half-finished in `main` when Stage/Prod deploy uses Git:
+
+| Work Scope | Target Branch | Naming Pattern | Rule |
+|---|---|---|---|
+| **Small fix (`S`, `<= 1h`, 1–2 files)** | Directly in `main` | `main` | Still passes Stage deploy + QA verification (`Stage Gate`) before Prod |
+| **Feature / Bugfix (`M` / `L`)** | Isolated branch from `main` | `feat/<TASK_ID>-<slug>` or `fix/<TASK_ID>-<slug>` | Isolated until Stage verification passes, then merged into `main` |
+| **Sprint Bundle** | Sprint branch | `sprint/<sprint-id>-<slug>` | Cohesive multi-task testing before merging cleanly into `main` |
+| **Urgent Prod Hotfix (`Q1`)** | Hotfix branch from clean `main` | `hotfix/<slug>` | Because `main` remains clean of unfinished work, hotfix ships to Prod safely |
+
+### 12.2. 7-State Task Lifecycle (`PLUGIN-024`)
+Every tracked release task progresses through 7 deterministic states:
+`backlog` -> `planned` -> `implemented_local` -> `deployed_stage` -> `verified_stage` -> `deployed_prod` -> `verified_prod`.
+
+### 12.3. Mandatory Impact Radar & QA Passport Hooks (`PLUGIN-025` / `PLUGIN-026`)
+1. **Before Coding (Planning)**: Run `node ~/.gemini/config/plugins/antigravity-bitrix-core/scripts/bitrix-impact-analyzer.mjs . --files <targets> --compact` to surface transitive `/local/` dependents, 90-day Co-Changes, domain invariants in `decisions.md`, and affected regression tests in `docs/qa/registry.json`.
+2. **During Implementation**: Register/update the task's QA Passport (`docs/qa/registry.json` + `docs/qa/specs/<TASK_ID>.md`) via `bitrix-test-runner.mjs --register` with both a reproducible automated smoke check and manual UAT steps.
+3. **Stage Gate**: Production rollout via `bitrix-deploy-engine.mjs` is strictly BLOCKED until `deploy.status === "ready"`, the exact `HEAD` commit on `main` is deployed to Stage, and every task in the release has `Autotest == PASS` OR `Manual UAT == PASS` (or explicit `ignored_feature` triage with operator note).

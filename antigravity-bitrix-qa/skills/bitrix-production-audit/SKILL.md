@@ -40,6 +40,8 @@ git log --oneline -10
 - `RestartWorkarea()` used on 404 (never `RestartBuffer()`).
 - Auto-Composite cache excludes `/bitrix/*`, `/manager/*`, `/personal/*`, `/auth/*`, `/local/*`, `/crm/*`.
 - File ownership on Linux BitrixVM stays strictly `bitrix:bitrix`; agents run via cron (`check_agents = N`).
+- Under `BX_CRONTAB_SUPPORT = true`, verify cron executes **both** modes (`periodic` without `BX_CRONTAB` for `IS_PERIOD='Y'` and `nonperiodic` with `BX_CRONTAB=true` for `IS_PERIOD='N'`) via `local/php_interface/cron_agents.php` with per-mode `flock()`, and inspect `b_agent` (`ACTIVE='Y' AND NEXT_EXEC <= NOW()`) split by `IS_PERIOD`.
+- Check for a stuck `0-byte` `bitrix/backup/auto_lock` file (silently aborts `cron_events.php` and freezes all background agents).
 
 ### Lens 5 — Launch-Critical UX (Desktop + Mobile)
 - Key money paths (catalog → filter → product card → quick order/cart → contacts) work on `375px` mobile without overlap, horizontal scroll, or broken consent checkboxes.
