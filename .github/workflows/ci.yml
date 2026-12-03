@@ -11,13 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [18, 20, 22]
+        node-version: [20, 22, 24]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node-version }}
 
@@ -117,6 +117,17 @@ jobs:
 
       - name: Run Skill Security & Prompt-Injection Scanner
         run: node scripts/skill-security-scan.mjs .
+
+      - name: Check community learned skills (PII & Secret Sanitizer)
+        run: |
+          if [ -d "docs/community-learned-skills" ]; then
+            for f in docs/community-learned-skills/*.md; do
+              if [ -f "$f" ]; then
+                echo "Checking $f"
+                node antigravity-bitrix-core/scripts/bitrix-skill-collector.mjs --check "$f"
+              fi
+            done
+          fi
 
       - name: Guard against private keys and internal handoff files
         run: |
