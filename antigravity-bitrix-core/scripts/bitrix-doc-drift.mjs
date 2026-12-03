@@ -64,7 +64,8 @@ function indexLocalPhpClasses(rootDir) {
   const localDir = path.join(rootDir, "local");
   const fqcnSet = new Set();
   const shortSet = new Set();
-  if (!fs.existsSync(localDir)) return { hasLocal: false, fqcnSet, shortSet };
+  const nsSet = new Set();
+  if (!fs.existsSync(localDir)) return { hasLocal: false, fqcnSet, shortSet, nsSet };
 
   const walk = (dir, depth = 0) => {
     if (depth > 8) return;
@@ -83,6 +84,12 @@ function indexLocalPhpClasses(rootDir) {
         const txt = readSafe(full);
         const nsMatch = txt.match(/^\s*namespace\s+([A-Za-z0-9_\\]+)\s*;/m);
         const ns = nsMatch ? nsMatch[1].replace(/^\\+|\\+$/g, "") : "";
+        if (ns) {
+          const parts = ns.split("\\");
+          for (let k = 1; k <= parts.length; k++) {
+            nsSet.add(parts.slice(0, k).join("\\").toLowerCase());
+          }
+        }
         for (const m of txt.matchAll(/^\s*(?:final\s+|abstract\s+|readonly\s+)*(?:class|interface|trait|enum)\s+([A-Za-z_][A-Za-z0-9_]*)/gm)) {
           const cls = m[1];
           shortSet.add(cls.toLowerCase());
@@ -92,7 +99,7 @@ function indexLocalPhpClasses(rootDir) {
     }
   };
   walk(localDir);
-  return { hasLocal: true, fqcnSet, shortSet };
+  return { hasLocal: true, fqcnSet, shortSet, nsSet };
 }
 
 /**
@@ -123,7 +130,7 @@ function normalizeCandidatePath(raw, isBitrixSite = true) {
       noLeadingSlash
     );
   const isBitrixRootFile =
-    isBitrixSite && /^(?:urlrewrite\.php|robots\.txt|sitemap\.xml|llms\.txt|llms\.php)$/i.test(noLeadingSlash);
+    isBitrixSite && /^(?:urlrewrite\.php|llms\.txt|llms\.php)$/i.test(noLeadingSlash);
 
   if (!isTrackedPrefix && !isGenericRootFile && !isBitrixRootFile) return null;
   // Ignore bare top-level folder mentions without file/subdir (e.g. "/local/")
@@ -256,7 +263,7 @@ export function checkDocDrift(rootDir) {
               referencesChecked++;
               const lc = fqcn.toLowerCase();
               const shortName = fqcn.split("\\").pop().toLowerCase();
-              if (!phpIndex.fqcnSet.has(lc) && !phpIndex.shortSet.has(shortName)) {
+              if (!phpIndex.fqcnSet.has(lc) && !phpIndex.shortSet.has(shortName) && !phpIndex.nsSet.has(lc)) {
                 const key = `CLS:${relDoc}:${i + 1}:${fqcn}`;
                 if (!seenIssues.has(key)) {
                   seenIssues.add(key);

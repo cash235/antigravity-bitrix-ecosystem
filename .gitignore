@@ -12,6 +12,7 @@ service-account*.json
 # Build artifacts & dependencies
 node_modules/
 *.vsix
+*.zip
 *.log
 tmp/
 scratch/
